@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Swiss-Army Gadget (PRO) v1 — 3D Model, Circuit & Flowchart</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-badge">ESP32 v1</span>
+        <div>
+          <h1>Swiss-Army Gadget (PRO) — Interactive Twin</h1>
+          <p>ESP32 + ADXL345 (0x53) + SSD1306 OLED (0x3C) + 5 Buttons + 8 DIP Switches</p>
+        </div>
+      </div>
+      <nav class="tabs" role="tablist">
+        <button class="tab-btn active" data-tab="tab-3d">3D Hardware &amp; Simulator</button>
+        <button class="tab-btn" data-tab="tab-circuit">Circuit Diagram</button>
+        <button class="tab-btn" data-tab="tab-flowchart">Firmware Flowchart</button>
+      </nav>
+    </header>
+
+    <main class="workspace">
+      <!-- TAB 1: 3D MODEL + SIMULATOR -->
+      <section id="tab-3d" class="tab-pane active">
+        <div class="viewport-wrap">
+          <canvas id="three-canvas"></canvas>
+
+          <div class="hud-overlay">
+            <div class="hud-pill">
+              <strong>Camera:</strong>
+              <button class="cam-btn" data-cam="iso">Isometric</button>
+              <button class="cam-btn" data-cam="top">Top</button>
+              <button class="cam-btn" data-cam="front">Front</button>
+              <button class="cam-btn" data-cam="side">Side</button>
+              <span style="margin-left:6px">| Click 3D buttons, DIP switches, or boards</span>
+            </div>
+            <div class="hud-pill">
+              <strong>Highlight Wires:</strong>
+              <button class="cam-btn active" data-net="all">All</button>
+              <button class="cam-btn" data-net="i2c">I²C (21/22)</button>
+              <button class="cam-btn" data-net="buttons">Buttons</button>
+              <button class="cam-btn" data-net="dip">DIP Bank</button>
+              <button class="cam-btn" data-net="power">Power (3.3V/GND)</button>
+            </div>
+          </div>
+
+          <div class="legend-bar">
+            <span class="legend-item"><i class="swatch" style="background:#ef4444"></i>3.3V</span>
+            <span class="legend-item"><i class="swatch" style="background:#64748b"></i>GND</span>
+            <span class="legend-item"><i class="swatch" style="background:#22c55e"></i>SDA (GPIO21)</span>
+            <span class="legend-item"><i class="swatch" style="background:#eab308"></i>SCL (GPIO22)</span>
+            <span class="legend-item"><i class="swatch" style="background:#38bdf8"></i>Buttons (32,33,27,14,13)</span>
+            <span class="legend-item"><i class="swatch" style="background:#f97316"></i>DIP (4,16,17,18,19,23,5,25)</span>
+          </div>
+        </div>
+
+        <aside class="sidebar">
+          <div class="card">
+            <h2>Live SSD1306 OLED (128×64) <span id="mode-badge" style="color:#94a3b8;font-size:11px">MODE_HOME</span></h2>
+            <div class="oled-mirror-wrap">
+              <canvas id="oled-mirror" width="128" height="64"></canvas>
+            </div>
+            <div class="btn-grid">
+              <button class="sim-btn" data-btn="0">▲ UP (32)</button>
+              <button class="sim-btn primary" data-btn="4">● SEL (13)</button>
+              <button class="sim-btn" data-btn="1">▼ DOWN (33)</button>
+              <button class="sim-btn" data-btn="2">◀ LEFT (27)</button>
+              <button class="sim-btn" id="btn-sim-step" style="border-color:#22c55e;color:#86efac">⚡ Step (+1)</button>
+              <button class="sim-btn" data-btn="3">▶ RIGHT (14)</button>
+            </div>
+            <div class="mode-pills">
+              <button class="mode-pill active" data-mode="0">Home</button>
+              <button class="mode-pill" data-mode="1">Steps</button>
+              <button class="mode-pill" data-mode="2">Tilt</button>
+              <button class="mode-pill" data-mode="3">Pomodoro</button>
+              <button class="mode-pill" data-mode="4">Settings</button>
+            </div>
+            <div class="note-warn" id="pomodoro-note" style="display:none">
+              Firmware v1 note: In <code>MODE_POMODORO</code>, hardware <code>SELECT</code> toggles the timer instead of advancing to <code>MODE_SETTINGS</code>. Use the mode pill above to jump to Settings.
+            </div>
+          </div>
+
+          <div class="card">
+            <h2>3D Assembly &amp; ADXL345 Sensors</h2>
+            <div class="slider-row">
+              <div class="slider-label"><span>Exploded View</span><span id="val-explode">0%</span></div>
+              <input id="slider-explode" type="range" min="0" max="100" value="0" />
+            </div>
+            <div class="slider-row">
+              <div class="slider-label"><span>Tilt Pitch (X)</span><span id="val-pitch">0.0°</span></div>
+              <input id="slider-pitch" type="range" min="-45" max="45" step="0.5" value="0" />
+            </div>
+            <div class="slider-row">
+              <div class="slider-label"><span>Tilt Roll (Y)</span><span id="val-roll">0.0°</span></div>
+              <input id="slider-roll" type="range" min="-45" max="45" step="0.5" value="0" />
+            </div>
+            <button class="sim-btn" id="btn-zero-tilt" style="width:100%;margin-top:4px">Level Board (0°, 0°)</button>
+          </div>
+
+          <div class="card">
+            <h2>8-Ch DIP Switch Bank <span id="dip-mask-badge" style="font-family:monospace;color:#fb923c">0x00</span></h2>
+            <div class="dip-strip" id="dip-strip"></div>
+          </div>
+
+          <div class="card">
+            <h2>Component Inspector</h2>
+            <div class="inspector-box" id="component-inspector">
+              <div class="title">Click any 3D module</div>
+              <p style="margin:0">Click the ESP32, SSD1306 OLED, ADXL345, any of the 5 pushbuttons, or any DIP switch to inspect pins, electrical wiring, and firmware behavior.</p>
+            </div>
+          </div>
+        </aside>
+      </section>
+
+      <!-- TAB 2: INTERACTIVE CIRCUIT DIAGRAM -->
+      <section id="tab-circuit" class="tab-pane">
+        <div class="diagram-canvas-wrap" id="circuit-svg-host"></div>
+        <aside class="sidebar">
+          <div class="card">
+            <h2>Circuit Net Inspector</h2>
+            <div class="inspector-box" id="circuit-inspector">
+              <div class="title">Click any block on schematic</div>
+              <p style="margin:0">Select the ESP32, SSD1306 OLED, ADXL345, Pushbutton cluster, or DIP Switch bank to view exact GPIO assignments, I²C strapping, and electrical notes.</p>
+            </div>
+          </div>
+          <div class="card">
+            <h2>Wiring Checklist</h2>
+            <div class="inspector-box">
+              <div><span class="pin-tag">GPIO21</span> I²C SDA → OLED &amp; ADXL345</div>
+              <div><span class="pin-tag">GPIO22</span> I²C SCL → OLED &amp; ADXL345</div>
+              <div><span class="pin-tag">3.3V</span> ADXL345 <code>CS</code> &amp; <code>VCC</code>, OLED <code>VCC</code></div>
+              <div><span class="pin-tag">GND</span> ADXL345 <code>SDO/AD0</code> &amp; <code>GND</code>, Buttons, DIP common</div>
+              <div><span class="pin-tag">32,33,27,14,13</span> UP, DOWN, LEFT, RIGHT, SEL</div>
+              <div><span class="pin-tag">4,16,17,18,19,23,5,25</span> DIP 1..8</div>
+            </div>
+          </div>
+        </aside>
+      </section>
+
+      <!-- TAB 3: INTERACTIVE FLOWCHART -->
+      <section id="tab-flowchart" class="tab-pane">
+        <div class="diagram-canvas-wrap" id="flowchart-svg-host"></div>
+        <aside class="sidebar">
+          <div class="card">
+            <h2>Flowchart Stage Inspector</h2>
+            <div class="inspector-box" id="flowchart-inspector">
+              <div class="title">Live Firmware Execution</div>
+              <p style="margin:0">The currently active mode in the simulator is highlighted in green on the flowchart. Click any stage block to read the exact C++ logic behind it.</p>
+            </div>
+          </div>
+          <div class="card">
+            <h2>Key Timing &amp; Constants</h2>
+            <div class="inspector-box">
+              <div><span class="pin-tag">UI_UPDATE_MS = 120</span> ~8.3 Hz refresh</div>
+              <div><span class="pin-tag">DEBOUNCE_MS = 40</span> Button filter</div>
+              <div><span class="pin-tag">STEP_THRESHOLD = 1.8</span> m/s² delta</div>
+              <div><span class="pin-tag">STEP_DEBOUNCE_MS = 300</span> Min step gap</div>
+              <div><span class="pin-tag">pomDuration = 25 min</span> 1,500,000 ms</div>
+              <div><span class="pin-tag">prefs = "sawg"</span> NVS key <code>"steps"</code></div>
+            </div>
+          </div>
+        </aside>
+      </section>
+    </main>
+  </div>
+
+  <script src="vendor/three.min.js"></script>
+  <script src="vendor/OrbitControls.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
