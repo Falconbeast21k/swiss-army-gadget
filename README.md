@@ -2,7 +2,7 @@
 
 An **ESP32-based multi-tool handheld gadget** combining an **ADXL345 3-axis accelerometer**, an **SSD1306 128×64 I²C OLED display**, **5 tactile navigation pushbuttons**, an **8-channel DIP switch bank**, and **NVS persistent storage** (`Preferences`).
 
-> Includes an **interactive 3D hardware simulator, live OLED preview, interactive circuit schematic, and interactive firmware flowchart** in [`viewer/index.html`](viewer/index.html).
+> **Live 3D Hardware Simulator, Circuit & Flowchart Viewer:** [https://falconbeast21k.github.io/swiss-army-gadget/viewer/](https://falconbeast21k.github.io/swiss-army-gadget/viewer/) *(also included locally in [`viewer/index.html`](viewer/index.html))*
 
 ---
 
@@ -97,6 +97,12 @@ flowchart TD
 Full detailed diagrams:
 - [docs/FLOWCHART.md](docs/FLOWCHART.md) & [docs/flowchart.svg](docs/flowchart.svg)
 - [docs/CIRCUIT.md](docs/CIRCUIT.md) & [docs/circuit-diagram.svg](docs/circuit-diagram.svg)
+
+### Circuit Diagram
+![Swiss-Army Gadget Circuit Diagram](docs/circuit-diagram.svg)
+
+### Firmware Execution Flowchart
+![Swiss-Army Gadget Firmware Flowchart](docs/flowchart.svg)
 
 ---
 
