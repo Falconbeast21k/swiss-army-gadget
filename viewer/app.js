@@ -32,7 +32,7 @@
     shakeEnergy: 0,
     explodeCurrent: 0,
     explodeTarget: 0,
-    autoLoopBlast: false,
+    autoLoopBlast: true,
     shellMode: "xray" // "xray" | "solid" | "hidden"
   };
 
@@ -342,8 +342,18 @@
     g.fillStyle = "rgba(15, 23, 42, 0.92)";
     g.strokeStyle = accentHex;
     g.lineWidth = 4;
+    const x = 4, y = 4, w = 312, h = 60, r = 12;
     g.beginPath();
-    g.roundRect(4, 4, 312, 60, 12);
+    g.moveTo(x + r, y);
+    g.lineTo(x + w - r, y);
+    g.quadraticCurveTo(x + w, y, x + w, y + r);
+    g.lineTo(x + w, y + h - r);
+    g.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+    g.lineTo(x + r, y + h);
+    g.quadraticCurveTo(x, y + h, x, y + h - r);
+    g.lineTo(x, y + r);
+    g.quadraticCurveTo(x, y, x + r, y);
+    g.closePath();
     g.fill();
     g.stroke();
     g.fillStyle = "#f8fafc";
@@ -434,7 +444,7 @@
   // Make bezel hollow-looking via dark glass window cover
   const oledLens = new THREE.Mesh(
     new THREE.PlaneGeometry(3.8, 2.1),
-    new THREE.MeshPhysicalMaterial({ color: 0xbae6fd, transparent: true, opacity: 0.14, roughness: 0.1 })
+    new THREE.MeshStandardMaterial({ color: 0xbae6fd, transparent: true, opacity: 0.14, roughness: 0.1, metalness: 0.1 })
   );
   oledLens.rotation.x = -Math.PI / 2;
   oledLens.position.set(2.5, 0.17, -1.85);
@@ -849,7 +859,9 @@
 
   function triggerBlast(target) {
     sim.autoLoopBlast = false;
-    document.getElementById("btn-hud-loop").textContent = "🔁 Auto-Loop: OFF";
+    const loopBtn = document.getElementById("btn-hud-loop");
+    loopBtn.textContent = "🔁 Auto-Loop: OFF";
+    loopBtn.classList.remove("active");
     sim.explodeTarget = target;
   }
 
@@ -863,11 +875,14 @@
   document.getElementById("btn-hud-loop").addEventListener("click", (e) => {
     sim.autoLoopBlast = !sim.autoLoopBlast;
     e.target.textContent = `🔁 Auto-Loop: ${sim.autoLoopBlast ? "ON" : "OFF"}`;
+    e.target.classList.toggle("active", sim.autoLoopBlast);
   });
 
   explodeSlider.addEventListener("input", (e) => {
     sim.autoLoopBlast = false;
-    document.getElementById("btn-hud-loop").textContent = "🔁 Auto-Loop: OFF";
+    const loopBtn = document.getElementById("btn-hud-loop");
+    loopBtn.textContent = "🔁 Auto-Loop: OFF";
+    loopBtn.classList.remove("active");
     const val = Number(e.target.value) / 100;
     sim.explodeCurrent = val;
     sim.explodeTarget = val;

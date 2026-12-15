@@ -17,8 +17,8 @@
         </div>
       </div>
       <nav class="tabs" role="tablist">
-        <button class="tab-btn active" data-tab="tab-intro">Intro &amp; Use Cases</button>
-        <button class="tab-btn" data-tab="tab-3d">3D Hardware &amp; Blast View</button>
+        <button class="tab-btn" data-tab="tab-intro">Intro &amp; Use Cases</button>
+        <button class="tab-btn active" data-tab="tab-3d">3D Hardware &amp; Blast View</button>
         <button class="tab-btn" data-tab="tab-circuit">Circuit Diagram</button>
         <button class="tab-btn" data-tab="tab-flowchart">Firmware Flowchart</button>
       </nav>
@@ -26,7 +26,7 @@
 
     <main class="workspace">
       <!-- TAB 0: INTRODUCTION & USE CASES -->
-      <section id="tab-intro" class="tab-pane active">
+      <section id="tab-intro" class="tab-pane">
         <div class="intro-scroll">
           <div class="intro-container">
             <div class="hero-card">
@@ -105,14 +105,14 @@
       </section>
 
       <!-- TAB 1: 3D MODEL + SIMULATOR -->
-      <section id="tab-3d" class="tab-pane">
+      <section id="tab-3d" class="tab-pane active">
         <div class="viewport-wrap">
           <canvas id="three-canvas"></canvas>
 
           <div class="hud-overlay">
             <div class="hud-pill">
               <button class="cam-btn blast-cta" id="btn-hud-blast">💥 Play Blast View</button>
-              <button class="cam-btn" id="btn-hud-loop">🔁 Auto-Loop: OFF</button>
+              <button class="cam-btn active" id="btn-hud-loop">🔁 Auto-Loop: ON</button>
               <span style="margin-left:2px">|</span>
               <strong>Shell:</strong>
               <button class="cam-btn active" data-shell="xray">X-Ray</button>

@@ -1,6 +1,8 @@
 # Swiss-Army Gadget (PRO) — v1
 
-> **Live 3D Hardware Model, Blast-View Animation, Circuit & Flowchart Viewer:** [https://falconbeast21k.github.io/swiss-army-gadget/viewer/](https://falconbeast21k.github.io/swiss-army-gadget/viewer/) *(also included in [`viewer/index.html`](viewer/index.html))*
+> **Interactive Live 3D Simulator, Blast-View Animation, Circuit & Flowchart:** [https://falconbeast21k.github.io/swiss-army-gadget/](https://falconbeast21k.github.io/swiss-army-gadget/) *(Click the animation below to launch the interactive WebGL 3D model)*
+
+[![Swiss-Army Gadget 3D Blast-View Animation](docs/hardware-blast-demo.gif)](https://falconbeast21k.github.io/swiss-army-gadget/)
 
 ---
 
