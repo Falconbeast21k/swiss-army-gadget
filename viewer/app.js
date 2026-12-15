@@ -12,11 +12,11 @@
 
   const DIP_PINS = [4, 16, 17, 18, 19, 23, 5, 25];
   const BTN_DEFS = [
-    { idx: 0, macro: "BTN_UP", label: "UP", gpio: 32 },
-    { idx: 1, macro: "BTN_DOWN", label: "DOWN", gpio: 33 },
-    { idx: 2, macro: "BTN_LEFT", label: "LEFT", gpio: 27 },
-    { idx: 3, macro: "BTN_RIGHT", label: "RIGHT", gpio: 14 },
-    { idx: 4, macro: "BTN_SEL", label: "SELECT", gpio: 13 }
+    { idx: 0, macro: "BTN_UP", label: "UP", glyph: "▲", gpio: 32 },
+    { idx: 1, macro: "BTN_DOWN", label: "DOWN", glyph: "▼", gpio: 33 },
+    { idx: 2, macro: "BTN_LEFT", label: "LEFT", glyph: "◀", gpio: 27 },
+    { idx: 3, macro: "BTN_RIGHT", label: "RIGHT", glyph: "▶", gpio: 14 },
+    { idx: 4, macro: "BTN_SEL", label: "SELECT", glyph: "SEL", gpio: 13 }
   ];
 
   const sim = {
@@ -40,33 +40,33 @@
   const COMPONENT_INFO = {
     enclosure: {
       title: "2-Part Handheld Protective Enclosure",
-      pins: ["OLED Display Window", "D-Pad Cutout", "DIP Access Slot", "Micro-USB Port Cutout"],
-      body: "Pocket-sized top faceplate and bottom tray housing the carrier PCB on brass standoffs. Toggle Shell mode (X-Ray / Assembled / PCB Only) or run Blast View to inspect internal layers."
+      pins: ["OLED Display Window", "D-Pad Collars", "DIP Slot", "Micro-USB Cutout", "M3 Bosses"],
+      body: "Pocket-sized top faceplate and ribbed bottom tray housing the carrier PCB on hex brass standoffs with M3 corner screws. Toggle Shell mode (X-Ray / Assembled / PCB Only) or run Blast View."
     },
     esp32: {
       title: "ESP32 DevKit (ESP-WROOM-32)",
       pins: ["GPIO21 (SDA)", "GPIO22 (SCL)", "GPIO32..13 (Buttons)", "GPIO4..25 (DIP)", "3V3", "GND"],
-      body: "Dual-core 3.3V microcontroller running the non-blocking loop (120 ms UI/sensor tick, 40 ms button debounce) and NVS Preferences ('sawg' namespace, 'steps' key)."
+      body: "Dual-core 3.3V microcontroller with PCB meander Wi-Fi/BLE antenna, CP2102 USB-UART bridge, AMS1117-3.3 LDO, EN/BOOT tactile switches, and NVS Preferences ('sawg' / 'steps')."
     },
     oled: {
       title: "SSD1306 0.96\" 128×64 OLED Display",
       pins: ["VCC → 3.3V", "GND → GND", "SDA → GPIO21", "SCL → GPIO22"],
-      body: "Monochrome 128×64 I²C OLED at address 0x3C (100 kHz bus, reset pin -1). Renders the 5 gadget modes via Adafruit_SSD1306 + Adafruit_GFX."
+      body: "Monochrome 128×64 I²C OLED at address 0x3C (100 kHz bus, reset pin -1) with amber FPC flex cable and onboard 3.3V regulator. Driven by Adafruit_SSD1306 + Adafruit_GFX."
     },
     adxl345: {
       title: "ADXL345 3-Axis Accelerometer (GY-291)",
       pins: ["VCC → 3.3V", "GND → GND", "SDA → GPIO21", "SCL → GPIO22", "CS → 3.3V", "SDO/AD0 → GND"],
-      body: "Configured via Adafruit_ADXL345_Unified(12345) at ±16g range. Tying CS to 3.3V selects I²C mode and SDO/AD0 to GND sets address 0x53. Feeds detectSteps() and showTilt()."
+      body: "MEMS 3-axis accelerometer at ±16g range. Red jumper straps CS → 3.3V (I²C mode) and gray jumper straps SDO/AD0 → GND (address 0x53). Feeds detectSteps() and showTilt()."
     },
     buttons: {
       title: "5× Tactile Pushbuttons (Active LOW)",
       pins: ["UP: GPIO32", "DOWN: GPIO33", "LEFT: GPIO27", "RIGHT: GPIO14", "SELECT: GPIO13", "Common: GND"],
-      body: "All 5 pins use internal INPUT_PULLUP. Pressing pulls the GPIO LOW. SELECT cycles modes (or toggles Pomodoro); UP/DOWN adjust stepCount in STEPS mode; LEFT/RIGHT are reserved."
+      body: "6×6mm tactile switches with stamped metal brackets and gull-wing pins, wired with internal INPUT_PULLUP. SELECT cycles modes (or toggles Pomodoro); UP/DOWN adjust stepCount."
     },
     dip: {
       title: "8-Channel DIP Switch Bank (Active LOW)",
       pins: ["SW1: GPIO4", "SW2: GPIO16", "SW3: GPIO17", "SW4: GPIO18", "SW5: GPIO19", "SW6: GPIO23", "SW7: GPIO5", "SW8: GPIO25"],
-      body: "Each switch connects its GPIO to GND when ON. readDipMask() builds an 8-bit bitmask (0x00–0xFF) shown on SETTINGS (DIP). Note: GPIO5 (SW7) is an ESP32 strapping pin."
+      body: "Each switch bridges its GPIO to the common GND bus bar when flipped ON. readDipMask() builds an 8-bit bitmask (0x00–0xFF) shown on SETTINGS (DIP)."
     }
   };
 
@@ -245,6 +245,259 @@
     dipStrip.appendChild(btn);
   });
 
+  // ---------- Procedural CAD Texture Generators ----------
+  function makeLabelTexture(text, bg, fg, w = 256, h = 64, font = "bold 26px monospace") {
+    const c = document.createElement("canvas");
+    c.width = w;
+    c.height = h;
+    const g = c.getContext("2d");
+    g.fillStyle = bg;
+    g.fillRect(0, 0, w, h);
+    g.fillStyle = fg;
+    g.font = font;
+    g.textAlign = "center";
+    g.textBaseline = "middle";
+    g.fillText(text, w / 2, h / 2);
+    const tex = new THREE.CanvasTexture(c);
+    tex.anisotropy = 4;
+    return tex;
+  }
+
+  function makePerfboardTexture() {
+    const c = document.createElement("canvas");
+    c.width = 760;
+    c.height = 530;
+    const g = c.getContext("2d");
+
+    // Rich green FR4 solder mask
+    g.fillStyle = "#0e5a34";
+    g.fillRect(0, 0, c.width, c.height);
+
+    // Subtle FR4 fiberglass cross-hatch
+    g.strokeStyle = "rgba(255,255,255,0.03)";
+    g.lineWidth = 1;
+    for (let x = 0; x < c.width; x += 8) {
+      g.beginPath(); g.moveTo(x, 0); g.lineTo(x, c.height); g.stroke();
+    }
+    for (let y = 0; y < c.height; y += 8) {
+      g.beginPath(); g.moveTo(0, y); g.lineTo(c.width, y); g.stroke();
+    }
+
+    // 2.54mm perfboard copper/ENIG gold pads grid
+    for (let x = 24; x <= c.width - 24; x += 18) {
+      for (let y = 24; y <= c.height - 24; y += 18) {
+        g.fillStyle = "#d97706";
+        g.beginPath(); g.arc(x, y, 4.5, 0, Math.PI * 2); g.fill();
+        g.fillStyle = "#071a10";
+        g.beginPath(); g.arc(x, y, 2.0, 0, Math.PI * 2); g.fill();
+      }
+    }
+
+    // Silkscreen borders & labels
+    g.strokeStyle = "#e2e8f0";
+    g.lineWidth = 2;
+    g.strokeRect(10, 10, c.width - 20, c.height - 20);
+    g.strokeRect(128, 92, 174, 326);  // ESP32 footprint
+    g.strokeRect(390, 56, 224, 196);  // OLED footprint
+    g.strokeRect(622, 66, 112, 144);  // ADXL footprint
+    g.strokeRect(326, 302, 180, 180); // D-Pad
+    g.strokeRect(546, 336, 176, 94);  // DIP
+
+    g.fillStyle = "#f8fafc";
+    g.font = "bold 16px monospace";
+    g.fillText("SWISS-ARMY GADGET PRO  REV1.0", 24, 34);
+    g.font = "bold 13px monospace";
+    g.fillText("U1: ESP32-DEVKIT", 136, 86);
+    g.fillText("J1: SSD1306 0x3C", 398, 50);
+    g.fillText("U2: ADXL345", 628, 60);
+    g.fillText("SW1-SW5: D-PAD", 344, 296);
+    g.fillText("DIP1-8: CONFIG", 566, 330);
+
+    // Corner mounting holes
+    [[26, 26], [c.width - 26, 26], [26, c.height - 26], [c.width - 26, c.height - 26]].forEach(([hx, hy]) => {
+      g.fillStyle = "#f59e0b";
+      g.beginPath(); g.arc(hx, hy, 12, 0, Math.PI * 2); g.fill();
+      g.fillStyle = "#0b1120";
+      g.beginPath(); g.arc(hx, hy, 6.5, 0, Math.PI * 2); g.fill();
+    });
+
+    const tex = new THREE.CanvasTexture(c);
+    tex.anisotropy = 4;
+    return tex;
+  }
+
+  function makeEsp32Texture() {
+    const c = document.createElement("canvas");
+    c.width = 320;
+    c.height = 620;
+    const g = c.getContext("2d");
+
+    g.fillStyle = "#161f30";
+    g.fillRect(0, 0, c.width, c.height);
+
+    // PCB Meander Wi-Fi/BLE Antenna at top (-Z)
+    g.fillStyle = "#0b1120";
+    g.fillRect(42, 6, 236, 56);
+    g.strokeStyle = "#f59e0b";
+    g.lineWidth = 5;
+    g.beginPath();
+    g.moveTo(75, 55); g.lineTo(75, 16); g.lineTo(105, 16); g.lineTo(105, 46);
+    g.lineTo(135, 46); g.lineTo(135, 16); g.lineTo(165, 16); g.lineTo(165, 46);
+    g.lineTo(195, 46); g.lineTo(195, 16); g.lineTo(245, 16);
+    g.stroke();
+
+    // Left & Right pin pad rings + labels
+    const leftPins = ["3V3", "EN", "VP", "VN", "D34", "D35", "D32", "D33", "D25", "D26", "D27", "D14", "D12", "GND", "D13"];
+    const rightPins = ["VIN", "GND", "D15", "D2", "D4", "RX2", "TX2", "D5", "D18", "D19", "D21", "RX0", "TX0", "D22", "D23"];
+
+    g.font = "bold 13px monospace";
+    for (let i = 0; i < 15; i++) {
+      const py = 92 + i * 33;
+      // Left pad
+      g.fillStyle = "#f59e0b";
+      g.beginPath(); g.arc(22, py, 8, 0, Math.PI * 2); g.fill();
+      g.fillStyle = "#0f172a";
+      g.beginPath(); g.arc(22, py, 3.5, 0, Math.PI * 2); g.fill();
+      g.fillStyle = "#e2e8f0";
+      g.textAlign = "left";
+      g.fillText(leftPins[i], 35, py + 4);
+
+      // Right pad
+      g.fillStyle = "#f59e0b";
+      g.beginPath(); g.arc(c.width - 22, py, 8, 0, Math.PI * 2); g.fill();
+      g.fillStyle = "#0f172a";
+      g.beginPath(); g.arc(c.width - 22, py, 3.5, 0, Math.PI * 2); g.fill();
+      g.fillStyle = "#e2e8f0";
+      g.textAlign = "right";
+      g.fillText(rightPins[i], c.width - 35, py + 4);
+    }
+
+    // Silkscreen text
+    g.textAlign = "center";
+    g.fillStyle = "#94a3b8";
+    g.font = "bold 14px monospace";
+    g.fillText("ESP32-DEVKIT V1", 160, 375);
+    g.font = "bold 12px monospace";
+    g.fillStyle = "#cbd5e1";
+    g.fillText("EN", 54, 540);
+    g.fillText("BOOT", 262, 540);
+    g.fillText("PWR", 88, 575);
+
+    const tex = new THREE.CanvasTexture(c);
+    tex.anisotropy = 4;
+    return tex;
+  }
+
+  function makeOledPcbTexture() {
+    const c = document.createElement("canvas");
+    c.width = 420;
+    c.height = 380;
+    const g = c.getContext("2d");
+
+    g.fillStyle = "#1d4ed8";
+    g.fillRect(0, 0, c.width, c.height);
+
+    // Corner mounting holes
+    [[26, 26], [c.width - 26, 26], [26, c.height - 26], [c.width - 26, c.height - 26]].forEach(([hx, hy]) => {
+      g.fillStyle = "#f59e0b";
+      g.beginPath(); g.arc(hx, hy, 16, 0, Math.PI * 2); g.fill();
+      g.fillStyle = "#0b1120";
+      g.beginPath(); g.arc(hx, hy, 8, 0, Math.PI * 2); g.fill();
+    });
+
+    // Header pads & labels
+    ["GND", "VCC", "SCL", "SDA"].forEach((lbl, i) => {
+      const px = 150 + i * 40;
+      g.fillStyle = "#f59e0b";
+      g.beginPath(); g.arc(px, 30, 10, 0, Math.PI * 2); g.fill();
+      g.fillStyle = "#e2e8f0";
+      g.font = "bold 16px monospace";
+      g.textAlign = "center";
+      g.fillText(lbl, px, 60);
+    });
+
+    g.fillStyle = "#dbeafe";
+    g.font = "bold 16px monospace";
+    g.textAlign = "center";
+    g.fillText("0.96\" OLED 128x64  I2C 0x3C", 210, 92);
+
+    const tex = new THREE.CanvasTexture(c);
+    tex.anisotropy = 4;
+    return tex;
+  }
+
+  function makeAdxlPcbTexture() {
+    const c = document.createElement("canvas");
+    c.width = 210;
+    c.height = 270;
+    const g = c.getContext("2d");
+
+    g.fillStyle = "#0e7490";
+    g.fillRect(0, 0, c.width, c.height);
+
+    // 2 mounting holes
+    [[24, 236], [c.width - 24, 236]].forEach(([hx, hy]) => {
+      g.fillStyle = "#f59e0b";
+      g.beginPath(); g.arc(hx, hy, 13, 0, Math.PI * 2); g.fill();
+      g.fillStyle = "#0b1120";
+      g.beginPath(); g.arc(hx, hy, 6.5, 0, Math.PI * 2); g.fill();
+    });
+
+    // Pin header labels
+    const pins = ["GND", "VCC", "CS", "SDO", "SDA", "SCL"];
+    g.font = "bold 11px monospace";
+    g.textAlign = "center";
+    pins.forEach((lbl, i) => {
+      const px = 30 + i * 30;
+      g.fillStyle = "#f59e0b";
+      g.beginPath(); g.arc(px, 24, 8, 0, Math.PI * 2); g.fill();
+      g.fillStyle = "#ecfeff";
+      g.fillText(lbl, px, 48);
+    });
+
+    // Axis orientation arrows
+    g.strokeStyle = "#fde047";
+    g.fillStyle = "#fde047";
+    g.lineWidth = 3;
+    g.beginPath(); g.moveTo(42, 185); g.lineTo(95, 185); g.stroke();
+    g.beginPath(); g.moveTo(42, 185); g.lineTo(42, 132); g.stroke();
+    g.font = "bold 15px monospace";
+    g.fillText("X", 108, 190);
+    g.fillText("Y", 42, 122);
+
+    g.fillStyle = "#ecfeff";
+    g.font = "bold 16px monospace";
+    g.fillText("GY-291", 136, 152);
+    g.fillText("ADXL345", 136, 174);
+    g.font = "bold 12px monospace";
+    g.fillStyle = "#a5f3fc";
+    g.fillText("I2C: 0x53", 105, 214);
+
+    const tex = new THREE.CanvasTexture(c);
+    tex.anisotropy = 4;
+    return tex;
+  }
+
+  function makeBtnCapTexture(glyph, bg, fg) {
+    const c = document.createElement("canvas");
+    c.width = 128;
+    c.height = 128;
+    const g = c.getContext("2d");
+    g.fillStyle = bg;
+    g.fillRect(0, 0, 128, 128);
+    g.strokeStyle = "rgba(15,23,42,0.35)";
+    g.lineWidth = 8;
+    g.beginPath(); g.arc(64, 64, 54, 0, Math.PI * 2); g.stroke();
+    g.fillStyle = fg;
+    g.font = glyph.length > 1 ? "bold 34px Inter, sans-serif" : "bold 54px sans-serif";
+    g.textAlign = "center";
+    g.textBaseline = "middle";
+    g.fillText(glyph, 64, 66);
+    const tex = new THREE.CanvasTexture(c);
+    tex.anisotropy = 4;
+    return tex;
+  }
+
   // ---------- Three.js 3D Hardware Model ----------
   const canvas = document.getElementById("three-canvas");
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
@@ -263,11 +516,10 @@
   controls.dampingFactor = 0.08;
   controls.target.set(0, 1.4, 0);
 
-  // Lights
-  scene.add(new THREE.HemisphereLight(0xdbeafe, 0x1e293b, 0.9));
+  scene.add(new THREE.HemisphereLight(0xe0f2fe, 0x1e293b, 0.92));
 
-  const keyLight = new THREE.DirectionalLight(0xffffff, 1.15);
-  keyLight.position.set(12, 18, 10);
+  const keyLight = new THREE.DirectionalLight(0xffffff, 1.2);
+  keyLight.position.set(12, 19, 10);
   keyLight.castShadow = true;
   keyLight.shadow.mapSize.set(1024, 1024);
   keyLight.shadow.camera.near = 2;
@@ -278,18 +530,17 @@
   keyLight.shadow.camera.bottom = -16;
   scene.add(keyLight);
 
-  const rimLight = new THREE.DirectionalLight(0x38bdf8, 0.5);
+  const rimLight = new THREE.DirectionalLight(0x38bdf8, 0.55);
   rimLight.position.set(-14, 8, -12);
   scene.add(rimLight);
 
-  // Floor Grid
   const grid = new THREE.GridHelper(44, 44, 0x334155, 0x172033);
   grid.position.y = -0.02;
   scene.add(grid);
 
   const floorPlane = new THREE.Mesh(
     new THREE.PlaneGeometry(44, 44),
-    new THREE.ShadowMaterial({ opacity: 0.3 })
+    new THREE.ShadowMaterial({ opacity: 0.32 })
   );
   floorPlane.rotation.x = -Math.PI / 2;
   floorPlane.receiveShadow = true;
@@ -307,6 +558,13 @@
   const buttonCaps = [];
   const dipActuators = [];
 
+  const goldMat = new THREE.MeshStandardMaterial({ color: 0xf59e0b, metalness: 0.88, roughness: 0.22 });
+  const silverMat = new THREE.MeshStandardMaterial({ color: 0xd1d5db, metalness: 0.88, roughness: 0.25 });
+  const darkMetalMat = new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.65, roughness: 0.35 });
+  const blackPlastic = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.78 });
+  const icPkgMat = new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.42, metalness: 0.1 });
+  const capCeramicMat = new THREE.MeshStandardMaterial({ color: 0xd97706, roughness: 0.5 });
+
   function registerExplode(obj, offsetVec, rotOffsetVec = null) {
     explodeTargets.push({
       obj,
@@ -315,23 +573,6 @@
       baseRot: obj.rotation.clone(),
       rotOffset: rotOffsetVec ? rotOffsetVec.clone() : null
     });
-  }
-
-  function makeLabelTexture(text, bg, fg, w = 256, h = 64, font = "bold 26px monospace") {
-    const c = document.createElement("canvas");
-    c.width = w;
-    c.height = h;
-    const g = c.getContext("2d");
-    g.fillStyle = bg;
-    g.fillRect(0, 0, w, h);
-    g.fillStyle = fg;
-    g.font = font;
-    g.textAlign = "center";
-    g.textBaseline = "middle";
-    g.fillText(text, w / 2, h / 2);
-    const tex = new THREE.CanvasTexture(c);
-    tex.anisotropy = 4;
-    return tex;
   }
 
   function addCalloutSprite(parent, text, localPos, accentHex = "#38bdf8") {
@@ -371,173 +612,294 @@
     blastLabels.push(sp);
   }
 
-  // 0A) Bottom Protective Shell (Handheld Enclosure Base)
+  function makeScrew(x, y, z) {
+    const g = new THREE.Group();
+    g.position.set(x, y, z);
+    const head = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.24, 0.12, 16), silverMat);
+    const slot1 = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.04, 0.05), darkMetalMat);
+    slot1.position.y = 0.055;
+    const slot2 = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.04, 0.26), darkMetalMat);
+    slot2.position.y = 0.055;
+    const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 0.45, 12), silverMat);
+    shaft.position.y = -0.25;
+    g.add(head, slot1, slot2, shaft);
+    return g;
+  }
+
+  // 0A) Detailed Bottom Protective Shell
   const bottomShellGroup = new THREE.Group();
   const shellMatBottom = new THREE.MeshStandardMaterial({
     color: 0x1e293b,
-    roughness: 0.45,
-    metalness: 0.25,
+    roughness: 0.42,
+    metalness: 0.28,
     transparent: true,
     opacity: 0.55
   });
   shellMaterials.push({ mat: shellMatBottom, solidOpacity: 1.0, xrayOpacity: 0.55 });
 
-  const bottomFloor = new THREE.Mesh(new THREE.BoxGeometry(16.0, 0.24, 11.4), shellMatBottom);
+  const bottomFloor = new THREE.Mesh(new THREE.BoxGeometry(16.0, 0.26, 11.4), shellMatBottom);
   bottomFloor.position.set(0, -0.78, 0);
   bottomFloor.receiveShadow = true;
   bottomFloor.userData = { componentKey: "enclosure" };
   bottomShellGroup.add(bottomFloor);
   interactiveMeshes.push(bottomFloor);
 
-  // Side walls (front wall has USB cutout gap at x=-3.3)
-  const wallNorth = new THREE.Mesh(new THREE.BoxGeometry(16.0, 1.35, 0.26), shellMatBottom);
-  wallNorth.position.set(0, -0.02, -5.57);
-  const wallLeft = new THREE.Mesh(new THREE.BoxGeometry(0.26, 1.35, 11.4), shellMatBottom);
-  wallLeft.position.set(-7.87, -0.02, 0);
-  const wallRight = new THREE.Mesh(new THREE.BoxGeometry(0.26, 1.35, 11.4), shellMatBottom);
-  wallRight.position.set(7.87, -0.02, 0);
-  const wallFrontLeft = new THREE.Mesh(new THREE.BoxGeometry(3.7, 1.35, 0.26), shellMatBottom);
-  wallFrontLeft.position.set(-6.15, -0.02, 5.57);
-  const wallFrontRight = new THREE.Mesh(new THREE.BoxGeometry(10.2, 1.35, 0.26), shellMatBottom);
-  wallFrontRight.position.set(2.9, -0.02, 5.57);
+  const wallNorth = new THREE.Mesh(new THREE.BoxGeometry(16.0, 1.42, 0.28), shellMatBottom);
+  wallNorth.position.set(0, 0.02, -5.56);
+  const wallLeft = new THREE.Mesh(new THREE.BoxGeometry(0.28, 1.42, 11.4), shellMatBottom);
+  wallLeft.position.set(-7.86, 0.02, 0);
+  const wallRight = new THREE.Mesh(new THREE.BoxGeometry(0.28, 1.42, 11.4), shellMatBottom);
+  wallRight.position.set(7.86, 0.02, 0);
+  const wallFrontLeft = new THREE.Mesh(new THREE.BoxGeometry(3.75, 1.42, 0.28), shellMatBottom);
+  wallFrontLeft.position.set(-6.12, 0.02, 5.56);
+  const wallFrontRight = new THREE.Mesh(new THREE.BoxGeometry(10.25, 1.42, 0.28), shellMatBottom);
+  wallFrontRight.position.set(2.88, 0.02, 5.56);
+
+  // Side ergonomic grip ribs + internal screw bosses
+  for (let i = -3; i <= 3; i++) {
+    const ribL = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.9, 0.35), darkMetalMat);
+    ribL.position.set(-8.02, 0.0, i * 1.15);
+    const ribR = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.9, 0.35), darkMetalMat);
+    ribR.position.set(8.02, 0.0, i * 1.15);
+    bottomShellGroup.add(ribL, ribR);
+  }
+  [[-7.0, -4.7], [7.0, -4.7], [-7.0, 4.7], [7.0, 4.7]].forEach(([bx, bz]) => {
+    const boss = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.42, 0.55, 16), shellMatBottom);
+    boss.position.set(bx, -0.45, bz);
+    bottomShellGroup.add(boss);
+  });
+
+  // Side Power Toggle Switch accent
+  const pwrSlideBase = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.45, 1.0), blackPlastic);
+  pwrSlideBase.position.set(-8.0, 0.1, -2.5);
+  const pwrSlideKnob = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.28, 0.36), new THREE.MeshStandardMaterial({ color: 0xef4444 }));
+  pwrSlideKnob.position.set(-8.08, 0.1, -2.35);
+  bottomShellGroup.add(pwrSlideBase, pwrSlideKnob);
+
   [wallNorth, wallLeft, wallRight, wallFrontLeft, wallFrontRight].forEach((w) => {
     w.userData = { componentKey: "enclosure" };
     bottomShellGroup.add(w);
     interactiveMeshes.push(w);
   });
-  addCalloutSprite(bottomShellGroup, "Bottom Case + USB Cutout", new THREE.Vector3(-4.5, -1.2, 5.9), "#94a3b8");
+  addCalloutSprite(bottomShellGroup, "Bottom Case + Grip Ribs", new THREE.Vector3(-4.5, -1.2, 5.9), "#94a3b8");
   gadgetRoot.add(bottomShellGroup);
   registerExplode(bottomShellGroup, new THREE.Vector3(0, -3.4, 0));
 
-  // 0B) Top Protective Faceplate / Bezel Shell (With Window Cutouts)
+  // 0B) Detailed Top Protective Faceplate / Bezel Shell
   const topShellGroup = new THREE.Group();
-  topShellGroup.position.set(0, 1.52, 0);
+  topShellGroup.position.set(0, 1.54, 0);
   const shellMatTop = new THREE.MeshStandardMaterial({
     color: 0x0f172a,
-    roughness: 0.35,
-    metalness: 0.3,
+    roughness: 0.32,
+    metalness: 0.32,
     transparent: true,
     opacity: 0.42
   });
   shellMaterials.push({ mat: shellMatTop, solidOpacity: 0.96, xrayOpacity: 0.42 });
 
-  // Frame strips leaving OLED window open around x=2.5, z=-1.85
-  const topStripBack = new THREE.Mesh(new THREE.BoxGeometry(16.0, 0.22, 2.3), shellMatTop);
+  const topStripBack = new THREE.Mesh(new THREE.BoxGeometry(16.0, 0.24, 2.3), shellMatTop);
   topStripBack.position.set(0, 0, -4.55);
-  const topStripLeft = new THREE.Mesh(new THREE.BoxGeometry(8.3, 0.22, 3.0), shellMatTop);
+  const topStripLeft = new THREE.Mesh(new THREE.BoxGeometry(8.3, 0.24, 3.0), shellMatTop);
   topStripLeft.position.set(-3.85, 0, -1.9);
-  const topStripRight = new THREE.Mesh(new THREE.BoxGeometry(3.1, 0.22, 3.0), shellMatTop);
+  const topStripRight = new THREE.Mesh(new THREE.BoxGeometry(3.1, 0.24, 3.0), shellMatTop);
   topStripRight.position.set(6.45, 0, -1.9);
-  const topStripMid = new THREE.Mesh(new THREE.BoxGeometry(16.0, 0.22, 1.2), shellMatTop);
+  const topStripMid = new THREE.Mesh(new THREE.BoxGeometry(16.0, 0.24, 1.2), shellMatTop);
   topStripMid.position.set(0, 0, 0.2);
-  const topStripFrontLeft = new THREE.Mesh(new THREE.BoxGeometry(6.5, 0.22, 4.9), shellMatTop);
+  const topStripFrontLeft = new THREE.Mesh(new THREE.BoxGeometry(6.5, 0.24, 4.9), shellMatTop);
   topStripFrontLeft.position.set(-4.75, 0, 3.25);
-  const topStripFrontEdge = new THREE.Mesh(new THREE.BoxGeometry(9.5, 0.22, 1.2), shellMatTop);
+  const topStripFrontEdge = new THREE.Mesh(new THREE.BoxGeometry(9.5, 0.24, 1.2), shellMatTop);
   topStripFrontEdge.position.set(3.25, 0, 5.1);
 
-  // Raised OLED bezel ring
-  const bezelFrame = new THREE.Mesh(
-    new THREE.BoxGeometry(4.45, 0.16, 2.7),
-    new THREE.MeshStandardMaterial({ color: 0x38bdf8, roughness: 0.4, transparent: true, opacity: 0.75 })
-  );
-  bezelFrame.position.set(2.5, 0.08, -1.85);
-  // Make bezel hollow-looking via dark glass window cover
+  // Hollow 4-bar Raised OLED Bezel Frame + Protective Glass Lens
+  const bezelColorMat = new THREE.MeshStandardMaterial({
+    color: 0x38bdf8,
+    roughness: 0.3,
+    metalness: 0.5,
+    transparent: true,
+    opacity: 0.85
+  });
+  const bzTop = new THREE.Mesh(new THREE.BoxGeometry(4.45, 0.18, 0.24), bezelColorMat);
+  bzTop.position.set(2.5, 0.1, -3.05);
+  const bzBot = new THREE.Mesh(new THREE.BoxGeometry(4.45, 0.18, 0.24), bezelColorMat);
+  bzBot.position.set(2.5, 0.1, -0.65);
+  const bzLeft = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.18, 2.64), bezelColorMat);
+  bzLeft.position.set(0.39, 0.1, -1.85);
+  const bzRight = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.18, 2.64), bezelColorMat);
+  bzRight.position.set(4.61, 0.1, -1.85);
+
   const oledLens = new THREE.Mesh(
-    new THREE.PlaneGeometry(3.8, 2.1),
-    new THREE.MeshStandardMaterial({ color: 0xbae6fd, transparent: true, opacity: 0.14, roughness: 0.1, metalness: 0.1 })
+    new THREE.PlaneGeometry(3.98, 2.16),
+    new THREE.MeshStandardMaterial({ color: 0xbae6fd, transparent: true, opacity: 0.12, roughness: 0.08, metalness: 0.15 })
   );
   oledLens.rotation.x = -Math.PI / 2;
-  oledLens.position.set(2.5, 0.17, -1.85);
+  oledLens.position.set(2.5, 0.15, -1.85);
 
-  // Printed Faceplate Branding Plaque
+  // Corner M3 Screws on Top Shell
+  [[-7.0, -4.7], [7.0, -4.7], [-7.0, 4.7], [7.0, 4.7]].forEach(([sx, sz]) => {
+    topShellGroup.add(makeScrew(sx, 0.18, sz));
+  });
+
+  // Brand Plaque + Tech Specs Silkscreen
   const brandPlaque = new THREE.Mesh(
-    new THREE.PlaneGeometry(5.4, 1.5),
+    new THREE.PlaneGeometry(5.5, 2.0),
     new THREE.MeshBasicMaterial({
       map: makeLabelTexture("SWISS-ARMY GADGET PRO v1", "#0f172a", "#38bdf8", 512, 128, "bold 30px Inter, sans-serif"),
       transparent: true,
-      opacity: 0.92
+      opacity: 0.94
     })
   );
   brandPlaque.rotation.x = -Math.PI / 2;
-  brandPlaque.position.set(-4.2, 0.13, 3.2);
+  brandPlaque.position.set(-4.3, 0.14, 3.0);
 
-  [topStripBack, topStripLeft, topStripRight, topStripMid, topStripFrontLeft, topStripFrontEdge, bezelFrame].forEach((m) => {
+  const subPlaque = new THREE.Mesh(
+    new THREE.PlaneGeometry(5.0, 0.55),
+    new THREE.MeshBasicMaterial({
+      map: makeLabelTexture("ESP32 • ADXL345 • SSD1306 • 8-DIP", "#0f172a", "#94a3b8", 512, 64, "bold 20px monospace"),
+      transparent: true,
+      opacity: 0.9
+    })
+  );
+  subPlaque.rotation.x = -Math.PI / 2;
+  subPlaque.position.set(-4.3, 0.14, 4.1);
+
+  [topStripBack, topStripLeft, topStripRight, topStripMid, topStripFrontLeft, topStripFrontEdge, bzTop, bzBot, bzLeft, bzRight].forEach((m) => {
     m.userData = { componentKey: "enclosure" };
     topShellGroup.add(m);
     interactiveMeshes.push(m);
   });
-  topShellGroup.add(oledLens, brandPlaque);
-  addCalloutSprite(topShellGroup, "Top Faceplate & OLED Bezel", new THREE.Vector3(-4.2, 1.0, -3.5), "#38bdf8");
+  topShellGroup.add(oledLens, brandPlaque, subPlaque);
+  addCalloutSprite(topShellGroup, "Top Faceplate + M3 Screws", new THREE.Vector3(-4.2, 1.0, -3.5), "#38bdf8");
   gadgetRoot.add(topShellGroup);
-  registerExplode(topShellGroup, new THREE.Vector3(0, 4.4, 0), new THREE.Vector3(-0.08, 0, 0));
+  registerExplode(topShellGroup, new THREE.Vector3(0, 4.5, 0), new THREE.Vector3(-0.08, 0, 0));
 
-  // 1) Carrier Base PCB (Perfboard)
+  // 1) Detailed Carrier Base PCB (Perfboard + Standoffs + Sockets + Cap)
   const baseBoard = new THREE.Group();
-  const baseMesh = new THREE.Mesh(
-    new THREE.BoxGeometry(15.2, 0.25, 10.6),
-    new THREE.MeshStandardMaterial({ color: 0x115e38, roughness: 0.6, metalness: 0.1 })
-  );
+  const perfTex = makePerfboardTexture();
+  const baseMats = [
+    new THREE.MeshStandardMaterial({ color: 0x0e5a34, roughness: 0.6 }),
+    new THREE.MeshStandardMaterial({ color: 0x0e5a34, roughness: 0.6 }),
+    new THREE.MeshStandardMaterial({ map: perfTex, roughness: 0.45, metalness: 0.15 }),
+    new THREE.MeshStandardMaterial({ color: 0x0b4628, roughness: 0.7 }),
+    new THREE.MeshStandardMaterial({ color: 0x0e5a34, roughness: 0.6 }),
+    new THREE.MeshStandardMaterial({ color: 0x0e5a34, roughness: 0.6 })
+  ];
+  const baseMesh = new THREE.Mesh(new THREE.BoxGeometry(15.2, 0.25, 10.6), baseMats);
   baseMesh.castShadow = true;
   baseMesh.receiveShadow = true;
   baseBoard.add(baseMesh);
 
-  const standoffGeo = new THREE.CylinderGeometry(0.22, 0.22, 0.7, 16);
-  const goldMat = new THREE.MeshStandardMaterial({ color: 0xf59e0b, metalness: 0.85, roughness: 0.25 });
+  // Hex Brass Standoffs
+  const standoffGeo = new THREE.CylinderGeometry(0.26, 0.26, 0.72, 6);
+  const nutGeo = new THREE.CylinderGeometry(0.30, 0.30, 0.14, 6);
   [[-7.0, -4.7], [7.0, -4.7], [-7.0, 4.7], [7.0, 4.7]].forEach(([x, z]) => {
     const s = new THREE.Mesh(standoffGeo, goldMat);
-    s.position.set(x, -0.45, z);
+    s.position.set(x, -0.46, z);
     s.castShadow = true;
-    baseBoard.add(s);
+    const nut = new THREE.Mesh(nutGeo, goldMat);
+    nut.position.set(x, 0.18, z);
+    baseBoard.add(s, nut);
   });
-  addCalloutSprite(baseBoard, "Carrier Perfboard + Standoffs", new THREE.Vector3(-5.2, -0.8, 4.8), "#22c55e");
+
+  // Female Header Sockets soldered on perfboard for ESP32, OLED, ADXL
+  [-1.92, -4.68].forEach((hx) => {
+    const sock = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.28, 5.2), blackPlastic);
+    sock.position.set(hx, 0.26, -0.1);
+    baseBoard.add(sock);
+  });
+  const oledSock = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.28, 0.32), blackPlastic);
+  oledSock.position.set(2.5, 0.26, -3.7);
+  const adxlSock = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.28, 0.32), blackPlastic);
+  adxlSock.position.set(5.9, 0.26, -3.4);
+  baseBoard.add(oledSock, adxlSock);
+
+  // Decoupling Electrolytic Capacitor (470uF) on power rail
+  const elecCap = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.32, 0.32, 0.75, 18),
+    new THREE.MeshStandardMaterial({ color: 0x1e3a8a, roughness: 0.35 })
+  );
+  elecCap.position.set(-6.3, 0.5, -3.5);
+  const capTop = new THREE.Mesh(new THREE.CylinderGeometry(0.30, 0.30, 0.04, 18), silverMat);
+  capTop.position.set(-6.3, 0.88, -3.5);
+  baseBoard.add(elecCap, capTop);
+
+  addCalloutSprite(baseBoard, "Carrier Perfboard + Sockets", new THREE.Vector3(-5.2, -0.8, 4.8), "#22c55e");
   gadgetRoot.add(baseBoard);
   registerExplode(baseBoard, new THREE.Vector3(0, -1.6, 0));
 
-  // 2) ESP32 DevKit
+  // 2) Detailed ESP32 DevKit
   const espGroup = new THREE.Group();
-  espGroup.position.set(-3.3, 0.75, -0.2);
+  espGroup.position.set(-3.3, 0.78, -0.2);
 
-  const espPcb = new THREE.Mesh(
-    new THREE.BoxGeometry(3.2, 0.2, 6.2),
-    new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.55 })
-  );
+  const espTopTex = makeEsp32Texture();
+  const espPcbMats = [
+    new THREE.MeshStandardMaterial({ color: 0x161f30, roughness: 0.55 }),
+    new THREE.MeshStandardMaterial({ color: 0x161f30, roughness: 0.55 }),
+    new THREE.MeshStandardMaterial({ map: espTopTex, roughness: 0.45 }),
+    new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.6 }),
+    new THREE.MeshStandardMaterial({ color: 0x161f30, roughness: 0.55 }),
+    new THREE.MeshStandardMaterial({ color: 0x161f30, roughness: 0.55 })
+  ];
+  const espPcb = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.2, 6.2), espPcbMats);
   espPcb.castShadow = true;
   espPcb.userData = { componentKey: "esp32" };
   espGroup.add(espPcb);
   interactiveMeshes.push(espPcb);
 
+  // RF Shield with raised step
   const shieldTex = makeLabelTexture("ESP-WROOM-32", "#cbd5e1", "#1e293b", 256, 128, "bold 24px monospace");
   const shieldMat = [
-    new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.8, roughness: 0.3 }),
-    new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.8, roughness: 0.3 }),
-    new THREE.MeshStandardMaterial({ map: shieldTex, metalness: 0.75, roughness: 0.3 }),
-    new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.8, roughness: 0.3 }),
-    new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.8, roughness: 0.3 }),
-    new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.8, roughness: 0.3 })
+    silverMat, silverMat,
+    new THREE.MeshStandardMaterial({ map: shieldTex, metalness: 0.78, roughness: 0.28 }),
+    silverMat, silverMat, silverMat
   ];
-  const shield = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.38, 2.3), shieldMat);
-  shield.position.set(0, 0.29, -1.5);
+  const shieldBase = new THREE.Mesh(new THREE.BoxGeometry(2.14, 0.24, 2.34), silverMat);
+  shieldBase.position.set(0, 0.22, -1.35);
+  const shield = new THREE.Mesh(new THREE.BoxGeometry(1.98, 0.20, 2.18), shieldMat);
+  shield.position.set(0, 0.36, -1.35);
   shield.castShadow = true;
   shield.userData = { componentKey: "esp32" };
-  espGroup.add(shield);
+  espGroup.add(shieldBase, shield);
   interactiveMeshes.push(shield);
 
-  const usbPort = new THREE.Mesh(
-    new THREE.BoxGeometry(0.95, 0.32, 0.7),
-    new THREE.MeshStandardMaterial({ color: 0xcbd5e1, metalness: 0.85, roughness: 0.2 })
-  );
-  usbPort.position.set(0, 0.25, 2.85);
-  espGroup.add(usbPort);
+  // CP2102 UART IC + AMS1117-3.3 LDO + 40MHz Crystal
+  const cp2102 = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.12, 0.62), icPkgMat);
+  cp2102.position.set(0.0, 0.16, 1.45);
+  const ams1117 = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.16, 0.55), icPkgMat);
+  ams1117.position.set(-0.55, 0.18, 0.45);
+  const amsTab = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.08, 0.25), silverMat);
+  amsTab.position.set(-0.55, 0.14, 0.12);
+  const xtal = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.1, 0.48), silverMat);
+  xtal.position.set(0.62, 0.15, 0.55);
+  espGroup.add(cp2102, ams1117, amsTab, xtal);
 
+  // EN & BOOT micro switches
+  [-0.95, 0.95].forEach((bx) => {
+    const swBody = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.12, 0.52), silverMat);
+    swBody.position.set(bx, 0.16, 2.35);
+    const swBtn = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 0.14, 12), blackPlastic);
+    swBtn.position.set(bx, 0.24, 2.35);
+    espGroup.add(swBody, swBtn);
+  });
+
+  // Hollow-looking Micro-USB Receptacle
+  const usbShell = new THREE.Mesh(new THREE.BoxGeometry(0.96, 0.34, 0.72), silverMat);
+  usbShell.position.set(0, 0.27, 2.85);
+  const usbCavity = new THREE.Mesh(new THREE.BoxGeometry(0.78, 0.20, 0.06), blackPlastic);
+  usbCavity.position.set(0, 0.27, 3.20);
+  const usbTongue = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.06, 0.22), new THREE.MeshStandardMaterial({ color: 0xf97316 }));
+  usbTongue.position.set(0, 0.27, 3.12);
+  espGroup.add(usbShell, usbCavity, usbTongue);
+
+  // Power LED
   const pwrLed = new THREE.Mesh(
-    new THREE.BoxGeometry(0.18, 0.1, 0.12),
-    new THREE.MeshStandardMaterial({ color: 0xef4444, emissive: 0xef4444, emissiveIntensity: 1.5 })
+    new THREE.BoxGeometry(0.18, 0.08, 0.12),
+    new THREE.MeshStandardMaterial({ color: 0xef4444, emissive: 0xef4444, emissiveIntensity: 2.0 })
   );
-  pwrLed.position.set(-0.7, 0.15, 2.3);
+  pwrLed.position.set(-0.68, 0.14, 2.0);
   espGroup.add(pwrLed);
 
+  // Dual 15-pin Headers
   const pinGeo = new THREE.BoxGeometry(0.08, 0.65, 0.08);
-  const blackPlastic = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.8 });
   for (let side of [-1, 1]) {
     const strip = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.26, 5.2), blackPlastic);
     strip.position.set(side * 1.38, -0.22, 0.1);
@@ -548,26 +910,52 @@
       espGroup.add(p);
     }
   }
-  addCalloutSprite(espGroup, "ESP32 DevKit MCU", new THREE.Vector3(0, 1.15, 0), "#38bdf8");
+  addCalloutSprite(espGroup, "ESP32 DevKit + CP2102", new THREE.Vector3(0, 1.15, 0), "#38bdf8");
   gadgetRoot.add(espGroup);
   registerExplode(espGroup, new THREE.Vector3(-2.4, 1.6, -0.8));
 
-  // 3) SSD1306 128x64 OLED Module
+  // 3) Detailed SSD1306 128x64 OLED Module
   const oledGroup = new THREE.Group();
   oledGroup.position.set(2.5, 1.05, -2.1);
 
-  const oledPcb = new THREE.Mesh(
-    new THREE.BoxGeometry(4.2, 0.2, 3.8),
+  const oledPcbTex = makeOledPcbTexture();
+  const oledPcbMats = [
+    new THREE.MeshStandardMaterial({ color: 0x1d4ed8, roughness: 0.5 }),
+    new THREE.MeshStandardMaterial({ color: 0x1d4ed8, roughness: 0.5 }),
+    new THREE.MeshStandardMaterial({ map: oledPcbTex, roughness: 0.42 }),
+    new THREE.MeshStandardMaterial({ color: 0x1e40af, roughness: 0.6 }),
+    new THREE.MeshStandardMaterial({ color: 0x1d4ed8, roughness: 0.5 }),
     new THREE.MeshStandardMaterial({ color: 0x1d4ed8, roughness: 0.5 })
-  );
+  ];
+  const oledPcb = new THREE.Mesh(new THREE.BoxGeometry(4.2, 0.2, 3.8), oledPcbMats);
   oledPcb.castShadow = true;
   oledPcb.userData = { componentKey: "oled" };
   oledGroup.add(oledPcb);
   interactiveMeshes.push(oledPcb);
 
+  // Corner M2 Screws on OLED
+  [[-1.82, -1.62], [1.82, -1.62], [-1.82, 1.62], [1.82, 1.62]].forEach(([sx, sz]) => {
+    const head = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 0.08, 12), silverMat);
+    head.position.set(sx, 0.14, sz);
+    oledGroup.add(head);
+  });
+
+  // Amber Kapton FPC Flex Ribbon Cable from OLED glass bottom to PCB
+  const fpcCurve = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(0, 0.22, 1.38),
+    new THREE.Vector3(0, 0.18, 1.65),
+    new THREE.Vector3(0, 0.04, 1.72),
+    new THREE.Vector3(0, 0.11, 1.45)
+  ]);
+  const fpcMat = new THREE.MeshStandardMaterial({ color: 0xd97706, roughness: 0.35, metalness: 0.3 });
+  const fpcRibbon = new THREE.Mesh(new THREE.TubeGeometry(fpcCurve, 12, 0.1, 4, false), fpcMat);
+  fpcRibbon.scale.set(8.5, 0.35, 1.0);
+  oledGroup.add(fpcRibbon);
+
+  // Glass Bezel + Active OLED Matrix
   const oledBezel = new THREE.Mesh(
-    new THREE.BoxGeometry(3.8, 0.22, 2.3),
-    new THREE.MeshStandardMaterial({ color: 0x090d16, roughness: 0.25, metalness: 0.2 })
+    new THREE.BoxGeometry(3.84, 0.22, 2.34),
+    new THREE.MeshStandardMaterial({ color: 0x090d16, roughness: 0.22, metalness: 0.25 })
   );
   oledBezel.position.set(0, 0.2, 0.25);
   oledBezel.userData = { componentKey: "oled" };
@@ -588,51 +976,55 @@
   oledGroup.add(oledScreen);
   interactiveMeshes.push(oledScreen);
 
-  const oledHdrTex = makeLabelTexture("GND VCC SCL SDA", "#1d4ed8", "#e2e8f0", 256, 48, "bold 20px monospace");
-  const oledHdrLabel = new THREE.Mesh(
-    new THREE.PlaneGeometry(2.0, 0.35),
-    new THREE.MeshBasicMaterial({ map: oledHdrTex })
-  );
-  oledHdrLabel.rotation.x = -Math.PI / 2;
-  oledHdrLabel.position.set(0, 0.11, -1.25);
-  oledGroup.add(oledHdrLabel);
+  // SMD components & 4-pin header on OLED
   for (let i = 0; i < 4; i++) {
     const p = new THREE.Mesh(pinGeo, goldMat);
     p.position.set(-0.6 + i * 0.4, -0.25, -1.6);
     oledGroup.add(p);
+    const r = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.08, 0.1), icPkgMat);
+    r.position.set(-1.1 + i * 0.35, 0.14, -1.05);
+    oledGroup.add(r);
   }
-  addCalloutSprite(oledGroup, "SSD1306 OLED (0x3C)", new THREE.Vector3(0, 1.1, 0), "#60a5fa");
+  const oledReg = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.1, 0.22), icPkgMat);
+  oledReg.position.set(1.15, 0.15, -1.05);
+  oledGroup.add(oledReg);
+
+  addCalloutSprite(oledGroup, "SSD1306 OLED + FPC (0x3C)", new THREE.Vector3(0, 1.1, 0), "#60a5fa");
   gadgetRoot.add(oledGroup);
   registerExplode(oledGroup, new THREE.Vector3(0.4, 2.5, -1.9));
 
-  // 4) ADXL345 Accelerometer Module
+  // 4) Detailed ADXL345 Accelerometer Module
   const adxlGroup = new THREE.Group();
   adxlGroup.position.set(5.9, 0.8, -2.3);
 
-  const adxlPcb = new THREE.Mesh(
-    new THREE.BoxGeometry(2.1, 0.2, 2.7),
+  const adxlTex = makeAdxlPcbTexture();
+  const adxlPcbMats = [
+    new THREE.MeshStandardMaterial({ color: 0x0e7490, roughness: 0.5 }),
+    new THREE.MeshStandardMaterial({ color: 0x0e7490, roughness: 0.5 }),
+    new THREE.MeshStandardMaterial({ map: adxlTex, roughness: 0.42 }),
+    new THREE.MeshStandardMaterial({ color: 0x0c5b72, roughness: 0.6 }),
+    new THREE.MeshStandardMaterial({ color: 0x0e7490, roughness: 0.5 }),
     new THREE.MeshStandardMaterial({ color: 0x0e7490, roughness: 0.5 })
-  );
+  ];
+  const adxlPcb = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.2, 2.7), adxlPcbMats);
   adxlPcb.castShadow = true;
   adxlPcb.userData = { componentKey: "adxl345" };
   adxlGroup.add(adxlPcb);
   interactiveMeshes.push(adxlPcb);
 
-  const adxlLabel = new THREE.Mesh(
-    new THREE.PlaneGeometry(1.8, 0.5),
-    new THREE.MeshBasicMaterial({ map: makeLabelTexture("ADXL345 0x53", "#0e7490", "#ecfeff", 256, 64, "bold 24px monospace") })
-  );
-  adxlLabel.rotation.x = -Math.PI / 2;
-  adxlLabel.position.set(0, 0.11, 0.7);
-  adxlGroup.add(adxlLabel);
-
-  const adxlIc = new THREE.Mesh(
-    new THREE.BoxGeometry(0.55, 0.16, 0.55),
-    new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.4 })
-  );
-  adxlIc.position.set(0, 0.18, -0.1);
+  // QFN-14 MEMS IC + Pin-1 Dot + SOT Regulator + SMD Caps
+  const adxlIc = new THREE.Mesh(new THREE.BoxGeometry(0.58, 0.16, 0.58), icPkgMat);
+  adxlIc.position.set(0, 0.18, -0.15);
   adxlIc.userData = { componentKey: "adxl345" };
-  adxlGroup.add(adxlIc);
+  const pin1Dot = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.02, 10), silverMat);
+  pin1Dot.position.set(-0.18, 0.265, -0.33);
+  const adxlReg = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.12, 0.22), icPkgMat);
+  adxlReg.position.set(0.48, 0.16, -0.58);
+  const c1 = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.08, 0.1), capCeramicMat);
+  c1.position.set(-0.48, 0.14, -0.55);
+  const c2 = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.08, 0.1), capCeramicMat);
+  c2.position.set(-0.48, 0.14, -0.35);
+  adxlGroup.add(adxlIc, pin1Dot, adxlReg, c1, c2);
   interactiveMeshes.push(adxlIc);
 
   for (let i = 0; i < 6; i++) {
@@ -640,13 +1032,38 @@
     p.position.set(-0.75 + i * 0.3, -0.25, -1.1);
     adxlGroup.add(p);
   }
-  addCalloutSprite(adxlGroup, "ADXL345 Accel (0x53)", new THREE.Vector3(0, 1.05, 0), "#34d399");
+  // Visible Strapping Jumpers on ADXL345: CS (pin 2) -> VCC (pin 1), SDO (pin 3) -> GND (pin 0)
+  const csStrap = new THREE.Mesh(
+    new THREE.TubeGeometry(
+      new THREE.CatmullRomCurve3([
+        new THREE.Vector3(-0.45, 0.15, -1.1),
+        new THREE.Vector3(-0.30, 0.32, -1.1),
+        new THREE.Vector3(-0.15, 0.15, -1.1)
+      ]),
+      10, 0.035, 6, false
+    ),
+    new THREE.MeshStandardMaterial({ color: 0xef4444 })
+  );
+  const sdoStrap = new THREE.Mesh(
+    new THREE.TubeGeometry(
+      new THREE.CatmullRomCurve3([
+        new THREE.Vector3(-0.75, 0.15, -1.1),
+        new THREE.Vector3(-0.30, 0.38, -0.95),
+        new THREE.Vector3(0.15, 0.15, -1.1)
+      ]),
+      12, 0.035, 6, false
+    ),
+    new THREE.MeshStandardMaterial({ color: 0x94a3b8 })
+  );
+  adxlGroup.add(csStrap, sdoStrap);
+
+  addCalloutSprite(adxlGroup, "ADXL345 MEMS (0x53)", new THREE.Vector3(0, 1.05, 0), "#34d399");
   gadgetRoot.add(adxlGroup);
   registerExplode(adxlGroup, new THREE.Vector3(3.1, 2.0, -1.8));
 
-  // 5) 5 Tactile Pushbuttons (D-Pad + Select)
+  // 5) Detailed 5× Tactile Pushbuttons (D-Pad + Select)
   const buttonsGroup = new THREE.Group();
-  buttonsGroup.position.set(1.2, 0.52, 2.3);
+  buttonsGroup.position.set(1.2, 0.45, 2.3);
 
   const btnPositions = [
     [0, -1.15],   // UP (0)
@@ -660,54 +1077,55 @@
     const swGroup = new THREE.Group();
     swGroup.position.set(bx, 0, bz);
 
-    const body = new THREE.Mesh(
-      new THREE.BoxGeometry(0.82, 0.32, 0.82),
-      new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.5, metalness: 0.3 })
-    );
+    // 6x6mm tactile housing + silver bracket + 4 corner rivets & gull-wing legs
+    const body = new THREE.Mesh(new THREE.BoxGeometry(0.84, 0.28, 0.84), blackPlastic);
     body.castShadow = true;
     body.userData = { componentKey: "buttons", btnIndex: i };
-    swGroup.add(body);
-    interactiveMeshes.push(body);
+    const metalCover = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.06, 0.76), silverMat);
+    metalCover.position.y = 0.15;
+    metalCover.userData = { componentKey: "buttons", btnIndex: i };
+    swGroup.add(body, metalCover);
+    interactiveMeshes.push(body, metalCover);
+
+    [[-0.32, -0.32], [0.32, -0.32], [-0.32, 0.32], [0.32, 0.32]].forEach(([rx, rz]) => {
+      const rivet = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.08, 10), darkMetalMat);
+      rivet.position.set(rx, 0.17, rz);
+      const leg = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.25, 0.14), silverMat);
+      leg.position.set(rx * 1.45, -0.1, rz * 1.1);
+      swGroup.add(rivet, leg);
+    });
 
     const isSelect = i === 4;
+    const capColor = isSelect ? "#38bdf8" : "#e2e8f0";
+    const glyphColor = isSelect ? "#0f172a" : "#0f172a";
+    const capTopTex = makeBtnCapTexture(BTN_DEFS[i].glyph, capColor, glyphColor);
+    const capSideMat = new THREE.MeshStandardMaterial({ color: isSelect ? 0x0284c7 : 0xcbd5e1, roughness: 0.35 });
+    const capTopMat = new THREE.MeshStandardMaterial({ map: capTopTex, roughness: 0.35 });
+
     const cap = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.26, 0.26, 0.65, 18),
-      new THREE.MeshStandardMaterial({
-        color: isSelect ? 0x38bdf8 : 0xe2e8f0,
-        roughness: 0.35
-      })
+      new THREE.CylinderGeometry(0.30, 0.33, 0.64, 24),
+      [capSideMat, capTopMat, capSideMat]
     );
-    cap.position.y = 0.45;
+    cap.position.y = 0.48;
     cap.castShadow = true;
-    cap.userData = { componentKey: "buttons", btnIndex: i, baseY: 0.45, pressAnim: 0 };
+    cap.userData = { componentKey: "buttons", btnIndex: i, baseY: 0.48, pressAnim: 0 };
     swGroup.add(cap);
     interactiveMeshes.push(cap);
     buttonCaps[i] = cap;
 
-    const lbl = new THREE.Mesh(
-      new THREE.PlaneGeometry(0.9, 0.28),
-      new THREE.MeshBasicMaterial({
-        map: makeLabelTexture(BTN_DEFS[i].label, "#115e38", "#e2e8f0", 128, 40, "bold 20px monospace"),
-        transparent: true
-      })
-    );
-    lbl.rotation.x = -Math.PI / 2;
-    lbl.position.set(0, -0.1, 0.58);
-    swGroup.add(lbl);
-
     buttonsGroup.add(swGroup);
   });
-  addCalloutSprite(buttonsGroup, "5× Tactile D-Pad", new THREE.Vector3(0, 1.35, 0), "#38bdf8");
+  addCalloutSprite(buttonsGroup, "5× Tactile D-Pad", new THREE.Vector3(0, 1.38, 0), "#38bdf8");
   gadgetRoot.add(buttonsGroup);
   registerExplode(buttonsGroup, new THREE.Vector3(-0.3, 1.8, 2.2));
 
-  // 6) 8-Channel Red DIP Switch Module
+  // 6) Detailed 8-Channel Red DIP Switch Module
   const dipGroup = new THREE.Group();
   dipGroup.position.set(5.1, 0.55, 2.3);
 
   const dipHousing = new THREE.Mesh(
-    new THREE.BoxGeometry(3.4, 0.48, 1.5),
-    new THREE.MeshStandardMaterial({ color: 0xb91c1c, roughness: 0.45 })
+    new THREE.BoxGeometry(3.46, 0.48, 1.54),
+    new THREE.MeshStandardMaterial({ color: 0xb91c1c, roughness: 0.42 })
   );
   dipHousing.castShadow = true;
   dipHousing.userData = { componentKey: "dip" };
@@ -715,36 +1133,45 @@
   interactiveMeshes.push(dipHousing);
 
   const dipHdr = new THREE.Mesh(
-    new THREE.PlaneGeometry(3.1, 0.32),
-    new THREE.MeshBasicMaterial({ map: makeLabelTexture("1 2 3 4 5 6 7 8 (ON=LOW)", "#b91c1c", "#fef2f2", 256, 36, "bold 18px monospace") })
+    new THREE.PlaneGeometry(3.15, 0.34),
+    new THREE.MeshBasicMaterial({ map: makeLabelTexture("ON  1 2 3 4 5 6 7 8", "#b91c1c", "#fef2f2", 256, 36, "bold 18px monospace") })
   );
   dipHdr.rotation.x = -Math.PI / 2;
   dipHdr.position.set(0, 0.25, -0.52);
   dipGroup.add(dipHdr);
 
+  // Common GND copper bus bar on front edge
+  const gndBusBar = new THREE.Mesh(new THREE.BoxGeometry(3.0, 0.06, 0.08), goldMat);
+  gndBusBar.position.set(0, -0.18, 0.85);
+  dipGroup.add(gndBusBar);
+
   for (let i = 0; i < 8; i++) {
     const x = -1.33 + i * 0.38;
-    const slot = new THREE.Mesh(
-      new THREE.BoxGeometry(0.22, 0.1, 0.62),
-      new THREE.MeshStandardMaterial({ color: 0x1e293b })
-    );
+    const slot = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.12, 0.64), blackPlastic);
     slot.position.set(x, 0.23, 0.1);
     slot.userData = { componentKey: "dip", dipIndex: i };
     dipGroup.add(slot);
     interactiveMeshes.push(slot);
 
+    // Metallic pins on both sides of DIP housing
+    [-0.82, 0.82].forEach((pz) => {
+      const dPin = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.28, 0.14), silverMat);
+      dPin.position.set(x, -0.16, pz);
+      dipGroup.add(dPin);
+    });
+
     const slider = new THREE.Mesh(
-      new THREE.BoxGeometry(0.18, 0.22, 0.26),
-      new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.3 })
+      new THREE.BoxGeometry(0.18, 0.24, 0.26),
+      new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.28 })
     );
-    slider.position.set(x, 0.3, 0.24);
+    slider.position.set(x, 0.31, 0.24);
     slider.castShadow = true;
     slider.userData = { componentKey: "dip", dipIndex: i };
     dipGroup.add(slider);
     interactiveMeshes.push(slider);
     dipActuators.push(slider);
   }
-  addCalloutSprite(dipGroup, "8-Ch DIP Bank", new THREE.Vector3(0, 1.15, 0), "#f97316");
+  addCalloutSprite(dipGroup, "8-Ch DIP Switch Bank", new THREE.Vector3(0, 1.15, 0), "#f97316");
   gadgetRoot.add(dipGroup);
   registerExplode(dipGroup, new THREE.Vector3(2.8, 1.9, 2.2));
 
@@ -755,7 +1182,7 @@
     act.material.color.setHex(sim.dips[idx] ? 0x86efac : 0xf8fafc);
   }
 
-  // 7) 3D Color-Coded Dupont Wires
+  // 7) 3D Color-Coded Dupont Wires + Black Connector Boots
   const wireMaterials = {
     powerRed: new THREE.MeshStandardMaterial({ color: 0xef4444, roughness: 0.45 }),
     powerGnd: new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.5 }),
@@ -766,13 +1193,23 @@
   };
 
   function addWire(netName, mat, points) {
-    const curve = new THREE.CatmullRomCurve3(points.map(([x, y, z]) => new THREE.Vector3(x, y, z)));
+    const vecs = points.map(([x, y, z]) => new THREE.Vector3(x, y, z));
+    const curve = new THREE.CatmullRomCurve3(vecs);
     const geo = new THREE.TubeGeometry(curve, 24, 0.045, 8, false);
     const mesh = new THREE.Mesh(geo, mat.clone());
     mesh.castShadow = true;
     gadgetRoot.add(mesh);
     wireGroups[netName].push(mesh);
     registerExplode(mesh, new THREE.Vector3(0, 0.45, 0));
+
+    // Connector boots at wire ends
+    [vecs[0], vecs[vecs.length - 1]].forEach((pt) => {
+      const boot = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.18, 0.16), blackPlastic.clone());
+      boot.position.copy(pt);
+      gadgetRoot.add(boot);
+      wireGroups[netName].push(boot);
+      registerExplode(boot, new THREE.Vector3(0, 0.45, 0));
+    });
   }
 
   addWire("i2c", wireMaterials.sda, [[-1.9, 0.35, -1.2], [-0.4, 0.25, -3.5], [2.7, 0.3, -3.7]]);
@@ -896,8 +1333,10 @@
       list.forEach((m) => {
         m.material.transparent = !active;
         m.material.opacity = active ? 1.0 : 0.12;
-        m.material.emissive.setHex(active && net !== "all" ? m.material.color.getHex() : 0x000000);
-        m.material.emissiveIntensity = active && net !== "all" ? 0.35 : 0;
+        if (m.material.emissive) {
+          m.material.emissive.setHex(active && net !== "all" ? m.material.color.getHex() : 0x000000);
+          m.material.emissiveIntensity = active && net !== "all" ? 0.35 : 0;
+        }
       });
     });
   }
@@ -1020,7 +1459,6 @@
     const dt = Math.min(0.05, (now - lastFrame) / 1000);
     lastFrame = now;
 
-    // Blast View Animation
     if (sim.autoLoopBlast) {
       const wave = 0.5 - 0.5 * Math.cos(now * 0.0012);
       sim.explodeCurrent = wave;
@@ -1036,7 +1474,6 @@
       applyExplodeFactor(sim.explodeCurrent);
     }
 
-    // Button spring return
     buttonCaps.forEach((cap) => {
       if (cap && cap.userData.pressAnim > 0) {
         cap.userData.pressAnim = Math.max(0, cap.userData.pressAnim - 0.12);
@@ -1044,7 +1481,6 @@
       }
     });
 
-    // Step shake decay + physical Pitch/Roll orientation
     let shakeX = 0, shakeY = 0;
     if (sim.shakeEnergy > 0.01) {
       shakeX = Math.sin(now * 0.06) * sim.shakeEnergy * 0.15;
