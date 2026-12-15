@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Swiss-Army Gadget (PRO) v1 — 3D Model, Circuit & Flowchart</title>
+  <title>Swiss-Army Gadget (PRO) v1 — 3D Blast View, Circuit &amp; Flowchart</title>
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
@@ -12,39 +12,126 @@
       <div class="brand">
         <span class="brand-badge">ESP32 v1</span>
         <div>
-          <h1>Swiss-Army Gadget (PRO) — Interactive Twin</h1>
+          <h1>Swiss-Army Gadget (PRO) — Hardware Showcase &amp; Twin</h1>
           <p>ESP32 + ADXL345 (0x53) + SSD1306 OLED (0x3C) + 5 Buttons + 8 DIP Switches</p>
         </div>
       </div>
       <nav class="tabs" role="tablist">
-        <button class="tab-btn active" data-tab="tab-3d">3D Hardware &amp; Simulator</button>
+        <button class="tab-btn active" data-tab="tab-intro">Intro &amp; Use Cases</button>
+        <button class="tab-btn" data-tab="tab-3d">3D Hardware &amp; Blast View</button>
         <button class="tab-btn" data-tab="tab-circuit">Circuit Diagram</button>
         <button class="tab-btn" data-tab="tab-flowchart">Firmware Flowchart</button>
       </nav>
     </header>
 
     <main class="workspace">
+      <!-- TAB 0: INTRODUCTION & USE CASES -->
+      <section id="tab-intro" class="tab-pane active">
+        <div class="intro-scroll">
+          <div class="intro-container">
+            <div class="hero-card">
+              <div>
+                <h2>What is Swiss-Army Gadget (PRO) v1?</h2>
+                <p>
+                  A compact, pocket-sized <strong>ESP32 multi-tool handheld gadget</strong> engineered for makers, students, and lab benches.
+                  It combines a <strong>128×64 OLED display</strong>, a <strong>3-axis ADXL345 accelerometer</strong>, a <strong>5-way D-pad</strong>, and an <strong>8-channel hardware DIP switch bank</strong> inside a two-part protective enclosure—persisting activity data to onboard NVS flash memory with zero external cloud dependencies.
+                </p>
+                <div class="hero-actions">
+                  <button class="cta-btn" id="btn-launch-blast">💥 Open 3D Blast-View Animation</button>
+                  <button class="cta-btn secondary" id="btn-open-solid-3d">View Assembled Enclosure Look</button>
+                  <button class="cta-btn secondary" id="btn-open-circuit">Inspect Circuit Diagram</button>
+                </div>
+              </div>
+              <div style="min-width:230px;background:#0f172a;border:1px solid #334155;border-radius:10px;padding:14px;font-size:12px;line-height:1.7">
+                <div style="color:#38bdf8;font-weight:700;margin-bottom:4px">HARDWARE STACK</div>
+                <div>• <strong>MCU:</strong> ESP32 DevKit (3.3V)</div>
+                <div>• <strong>Display:</strong> SSD1306 0.96&quot; OLED (<code>0x3C</code>)</div>
+                <div>• <strong>Sensor:</strong> ADXL345 ±16g Accel (<code>0x53</code>)</div>
+                <div>• <strong>Controls:</strong> 5 Tactile + 8-Ch DIP</div>
+                <div>• <strong>Storage:</strong> NVS Flash (<code>&quot;sawg&quot;</code>)</div>
+              </div>
+            </div>
+
+            <div>
+              <h3 class="section-title">Real-World Use Cases</h3>
+              <div class="usecase-grid">
+                <div class="usecase-card">
+                  <span class="badge">MODE_TILT • ADXL345</span>
+                  <h3>Portable Digital Spirit Level</h3>
+                  <p>Rest the flat enclosure on a 3D-printer build plate, camera gimbal, CNC router, or wall shelf to measure pitch &amp; roll degrees with a live bubble reticle.</p>
+                </div>
+                <div class="usecase-card">
+                  <span class="badge">MODE_STEPS • NVS Flash</span>
+                  <h3>Offline Pedometer &amp; Motion Counter</h3>
+                  <p>Detects walking cadence via RMS acceleration magnitude (<code>|mag - 9.81| &gt; 1.8 m/s²</code>) with 300 ms debounce and saves step counts to flash every 20 steps.</p>
+                </div>
+                <div class="usecase-card">
+                  <span class="badge">MODE_POMODORO • Timer</span>
+                  <h3>Distraction-Free Desk Focus Timer</h3>
+                  <p>One-click 25-minute Pomodoro timer for deep coding, soldering, or study blocks—no phone notifications or browser tabs required.</p>
+                </div>
+                <div class="usecase-card">
+                  <span class="badge">MODE_SETTINGS • 8-Ch DIP</span>
+                  <h3>Hardware Profile &amp; Flag Selector</h3>
+                  <p>Flip physical DIP switches (<code>0x00</code>–<code>0xFF</code>) to toggle calibration profiles, debug modes, or hardware options instantly without reflashing firmware.</p>
+                </div>
+                <div class="usecase-card">
+                  <span class="badge">MODE_HOME • Uptime</span>
+                  <h3>Lab Bench Session Clock</h3>
+                  <p>Tracks elapsed power-on duration in <code>HH:MM:SS</code> right on boot for burn-in tests, battery runtime checks, or bench work logging.</p>
+                </div>
+              </div>
+            </div>
+
+            <div>
+              <h3 class="section-title">How the Finished Hardware Looks</h3>
+              <div class="arch-grid">
+                <div class="usecase-card">
+                  <h3>Top Faceplate &amp; Controls</h3>
+                  <p>A protective top shell frames the 0.96&quot; OLED window at the top-center, exposes ergonomic 5-button D-pad plungers on the lower-left/center, and provides a recessed slot for the 8-channel red DIP bank on the lower-right.</p>
+                </div>
+                <div class="usecase-card">
+                  <h3>Internal Carrier &amp; Wiring</h3>
+                  <p>Inside, the ESP32 DevKit sits alongside the shared 100 kHz I²C bus (<code>GPIO21</code> SDA / <code>GPIO22</code> SCL) powering both the OLED and ADXL345, with brass standoffs spacing the PCB inside the bottom shell.</p>
+                </div>
+                <div class="usecase-card">
+                  <h3>Blast-View Inspection</h3>
+                  <p>Use the <strong>Blast View Animation</strong> in the 3D tab to separate every mechanical and electronic layer—Top Shell, OLED, ADXL345, Buttons, DIP Switch, ESP32, Wire Harness, Carrier PCB, and Bottom Shell.</p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
       <!-- TAB 1: 3D MODEL + SIMULATOR -->
-      <section id="tab-3d" class="tab-pane active">
+      <section id="tab-3d" class="tab-pane">
         <div class="viewport-wrap">
           <canvas id="three-canvas"></canvas>
 
           <div class="hud-overlay">
+            <div class="hud-pill">
+              <button class="cam-btn blast-cta" id="btn-hud-blast">💥 Play Blast View</button>
+              <button class="cam-btn" id="btn-hud-loop">🔁 Auto-Loop: OFF</button>
+              <span style="margin-left:2px">|</span>
+              <strong>Shell:</strong>
+              <button class="cam-btn active" data-shell="xray">X-Ray</button>
+              <button class="cam-btn" data-shell="solid">Assembled</button>
+              <button class="cam-btn" data-shell="hidden">PCB Only</button>
+            </div>
             <div class="hud-pill">
               <strong>Camera:</strong>
               <button class="cam-btn" data-cam="iso">Isometric</button>
               <button class="cam-btn" data-cam="top">Top</button>
               <button class="cam-btn" data-cam="front">Front</button>
               <button class="cam-btn" data-cam="side">Side</button>
-              <span style="margin-left:6px">| Click 3D buttons, DIP switches, or boards</span>
-            </div>
-            <div class="hud-pill">
-              <strong>Highlight Wires:</strong>
+              <span style="margin-left:2px">|</span>
+              <strong>Wires:</strong>
               <button class="cam-btn active" data-net="all">All</button>
-              <button class="cam-btn" data-net="i2c">I²C (21/22)</button>
+              <button class="cam-btn" data-net="i2c">I²C</button>
               <button class="cam-btn" data-net="buttons">Buttons</button>
-              <button class="cam-btn" data-net="dip">DIP Bank</button>
-              <button class="cam-btn" data-net="power">Power (3.3V/GND)</button>
+              <button class="cam-btn" data-net="dip">DIP</button>
+              <button class="cam-btn" data-net="power">Power</button>
             </div>
           </div>
 
@@ -85,9 +172,13 @@
           </div>
 
           <div class="card">
-            <h2>3D Assembly &amp; ADXL345 Sensors</h2>
+            <h2>Blast View &amp; ADXL345 Sensors</h2>
+            <div class="blast-controls">
+              <button class="sim-btn primary" id="btn-blast-toggle">💥 Blast Apart</button>
+              <button class="sim-btn" id="btn-blast-collapse">🧲 Reassemble</button>
+            </div>
             <div class="slider-row">
-              <div class="slider-label"><span>Exploded View</span><span id="val-explode">0%</span></div>
+              <div class="slider-label"><span>Blast / Explode Factor</span><span id="val-explode">0%</span></div>
               <input id="slider-explode" type="range" min="0" max="100" value="0" />
             </div>
             <div class="slider-row">
@@ -110,7 +201,7 @@
             <h2>Component Inspector</h2>
             <div class="inspector-box" id="component-inspector">
               <div class="title">Click any 3D module</div>
-              <p style="margin:0">Click the ESP32, SSD1306 OLED, ADXL345, any of the 5 pushbuttons, or any DIP switch to inspect pins, electrical wiring, and firmware behavior.</p>
+              <p style="margin:0">Click the Top/Bottom Enclosure, ESP32, SSD1306 OLED, ADXL345, any of the 5 pushbuttons, or any DIP switch to inspect pins, wiring, and role.</p>
             </div>
           </div>
         </aside>
@@ -160,7 +251,7 @@
               <div><span class="pin-tag">STEP_THRESHOLD = 1.8</span> m/s² delta</div>
               <div><span class="pin-tag">STEP_DEBOUNCE_MS = 300</span> Min step gap</div>
               <div><span class="pin-tag">pomDuration = 25 min</span> 1,500,000 ms</div>
-              <div><span class="pin-tag">prefs = "sawg"</span> NVS key <code>"steps"</code></div>
+              <div><span class="pin-tag">prefs = &quot;sawg&quot;</span> NVS key <code>&quot;steps&quot;</code></div>
             </div>
           </div>
         </aside>

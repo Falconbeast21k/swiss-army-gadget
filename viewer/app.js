@@ -30,11 +30,19 @@
     pomDurationMs: 25 * 60 * 1000,
     dips: [false, false, false, false, false, false, false, false],
     shakeEnergy: 0,
-    lastFlowFlash: ""
+    explodeCurrent: 0,
+    explodeTarget: 0,
+    autoLoopBlast: false,
+    shellMode: "xray" // "xray" | "solid" | "hidden"
   };
 
   // ---------- Component / Net Metadata ----------
   const COMPONENT_INFO = {
+    enclosure: {
+      title: "2-Part Handheld Protective Enclosure",
+      pins: ["OLED Display Window", "D-Pad Cutout", "DIP Access Slot", "Micro-USB Port Cutout"],
+      body: "Pocket-sized top faceplate and bottom tray housing the carrier PCB on brass standoffs. Toggle Shell mode (X-Ray / Assembled / PCB Only) or run Blast View to inspect internal layers."
+    },
     esp32: {
       title: "ESP32 DevKit (ESP-WROOM-32)",
       pins: ["GPIO21 (SDA)", "GPIO22 (SCL)", "GPIO32..13 (Buttons)", "GPIO4..25 (DIP)", "3V3", "GND"],
@@ -174,11 +182,8 @@
 
   // ---------- Simulator Actions ----------
   function pressButton(btnIndex) {
-    // Physical animation on 3D button cap
     const cap = buttonCaps[btnIndex];
-    if (cap) {
-      cap.userData.pressAnim = 1.0;
-    }
+    if (cap) cap.userData.pressAnim = 1.0;
 
     if (btnIndex === 4) {
       if (sim.mode === 3) {
@@ -251,16 +256,15 @@
   scene.background = new THREE.Color(0x0b1222);
 
   const camera = new THREE.PerspectiveCamera(42, 1, 0.1, 200);
-  camera.position.set(14, 13, 16);
+  camera.position.set(15, 14, 17);
 
   const controls = new THREE.OrbitControls(camera, renderer.domElement);
   controls.enableDamping = true;
   controls.dampingFactor = 0.08;
-  controls.target.set(0, 1.2, 0);
+  controls.target.set(0, 1.4, 0);
 
   // Lights
-  const hemi = new THREE.HemisphereLight(0xdbeafe, 0x1e293b, 0.85);
-  scene.add(hemi);
+  scene.add(new THREE.HemisphereLight(0xdbeafe, 0x1e293b, 0.9));
 
   const keyLight = new THREE.DirectionalLight(0xffffff, 1.15);
   keyLight.position.set(12, 18, 10);
@@ -268,45 +272,48 @@
   keyLight.shadow.mapSize.set(1024, 1024);
   keyLight.shadow.camera.near = 2;
   keyLight.shadow.camera.far = 50;
-  keyLight.shadow.camera.left = -14;
-  keyLight.shadow.camera.right = 14;
-  keyLight.shadow.camera.top = 14;
-  keyLight.shadow.camera.bottom = -14;
+  keyLight.shadow.camera.left = -16;
+  keyLight.shadow.camera.right = 16;
+  keyLight.shadow.camera.top = 16;
+  keyLight.shadow.camera.bottom = -16;
   scene.add(keyLight);
 
-  const rimLight = new THREE.DirectionalLight(0x38bdf8, 0.45);
+  const rimLight = new THREE.DirectionalLight(0x38bdf8, 0.5);
   rimLight.position.set(-14, 8, -12);
   scene.add(rimLight);
 
   // Floor Grid
-  const grid = new THREE.GridHelper(40, 40, 0x334155, 0x172033);
+  const grid = new THREE.GridHelper(44, 44, 0x334155, 0x172033);
   grid.position.y = -0.02;
   scene.add(grid);
 
   const floorPlane = new THREE.Mesh(
-    new THREE.PlaneGeometry(40, 40),
+    new THREE.PlaneGeometry(44, 44),
     new THREE.ShadowMaterial({ opacity: 0.3 })
   );
   floorPlane.rotation.x = -Math.PI / 2;
   floorPlane.receiveShadow = true;
   scene.add(floorPlane);
 
-  // Root tilting assembly
   const gadgetRoot = new THREE.Group();
-  gadgetRoot.position.y = 0.9;
+  gadgetRoot.position.y = 1.1;
   scene.add(gadgetRoot);
 
   const interactiveMeshes = [];
   const wireGroups = { power: [], i2c: [], buttons: [], dip: [] };
   const explodeTargets = [];
+  const blastLabels = [];
+  const shellMaterials = [];
   const buttonCaps = [];
   const dipActuators = [];
 
-  function registerExplode(obj, offsetVec) {
+  function registerExplode(obj, offsetVec, rotOffsetVec = null) {
     explodeTargets.push({
       obj,
       base: obj.position.clone(),
-      offset: offsetVec.clone()
+      offset: offsetVec.clone(),
+      baseRot: obj.rotation.clone(),
+      rotOffset: rotOffsetVec ? rotOffsetVec.clone() : null
     });
   }
 
@@ -327,6 +334,133 @@
     return tex;
   }
 
+  function addCalloutSprite(parent, text, localPos, accentHex = "#38bdf8") {
+    const c = document.createElement("canvas");
+    c.width = 320;
+    c.height = 68;
+    const g = c.getContext("2d");
+    g.fillStyle = "rgba(15, 23, 42, 0.92)";
+    g.strokeStyle = accentHex;
+    g.lineWidth = 4;
+    g.beginPath();
+    g.roundRect(4, 4, 312, 60, 12);
+    g.fill();
+    g.stroke();
+    g.fillStyle = "#f8fafc";
+    g.font = "bold 22px Inter, Segoe UI, sans-serif";
+    g.textAlign = "center";
+    g.textBaseline = "middle";
+    g.fillText(text, 160, 35);
+
+    const tex = new THREE.CanvasTexture(c);
+    const mat = new THREE.SpriteMaterial({ map: tex, transparent: true, opacity: 0, depthTest: false });
+    const sp = new THREE.Sprite(mat);
+    sp.position.copy(localPos);
+    sp.scale.set(3.4, 0.72, 1);
+    parent.add(sp);
+    blastLabels.push(sp);
+  }
+
+  // 0A) Bottom Protective Shell (Handheld Enclosure Base)
+  const bottomShellGroup = new THREE.Group();
+  const shellMatBottom = new THREE.MeshStandardMaterial({
+    color: 0x1e293b,
+    roughness: 0.45,
+    metalness: 0.25,
+    transparent: true,
+    opacity: 0.55
+  });
+  shellMaterials.push({ mat: shellMatBottom, solidOpacity: 1.0, xrayOpacity: 0.55 });
+
+  const bottomFloor = new THREE.Mesh(new THREE.BoxGeometry(16.0, 0.24, 11.4), shellMatBottom);
+  bottomFloor.position.set(0, -0.78, 0);
+  bottomFloor.receiveShadow = true;
+  bottomFloor.userData = { componentKey: "enclosure" };
+  bottomShellGroup.add(bottomFloor);
+  interactiveMeshes.push(bottomFloor);
+
+  // Side walls (front wall has USB cutout gap at x=-3.3)
+  const wallNorth = new THREE.Mesh(new THREE.BoxGeometry(16.0, 1.35, 0.26), shellMatBottom);
+  wallNorth.position.set(0, -0.02, -5.57);
+  const wallLeft = new THREE.Mesh(new THREE.BoxGeometry(0.26, 1.35, 11.4), shellMatBottom);
+  wallLeft.position.set(-7.87, -0.02, 0);
+  const wallRight = new THREE.Mesh(new THREE.BoxGeometry(0.26, 1.35, 11.4), shellMatBottom);
+  wallRight.position.set(7.87, -0.02, 0);
+  const wallFrontLeft = new THREE.Mesh(new THREE.BoxGeometry(3.7, 1.35, 0.26), shellMatBottom);
+  wallFrontLeft.position.set(-6.15, -0.02, 5.57);
+  const wallFrontRight = new THREE.Mesh(new THREE.BoxGeometry(10.2, 1.35, 0.26), shellMatBottom);
+  wallFrontRight.position.set(2.9, -0.02, 5.57);
+  [wallNorth, wallLeft, wallRight, wallFrontLeft, wallFrontRight].forEach((w) => {
+    w.userData = { componentKey: "enclosure" };
+    bottomShellGroup.add(w);
+    interactiveMeshes.push(w);
+  });
+  addCalloutSprite(bottomShellGroup, "Bottom Case + USB Cutout", new THREE.Vector3(-4.5, -1.2, 5.9), "#94a3b8");
+  gadgetRoot.add(bottomShellGroup);
+  registerExplode(bottomShellGroup, new THREE.Vector3(0, -3.4, 0));
+
+  // 0B) Top Protective Faceplate / Bezel Shell (With Window Cutouts)
+  const topShellGroup = new THREE.Group();
+  topShellGroup.position.set(0, 1.52, 0);
+  const shellMatTop = new THREE.MeshStandardMaterial({
+    color: 0x0f172a,
+    roughness: 0.35,
+    metalness: 0.3,
+    transparent: true,
+    opacity: 0.42
+  });
+  shellMaterials.push({ mat: shellMatTop, solidOpacity: 0.96, xrayOpacity: 0.42 });
+
+  // Frame strips leaving OLED window open around x=2.5, z=-1.85
+  const topStripBack = new THREE.Mesh(new THREE.BoxGeometry(16.0, 0.22, 2.3), shellMatTop);
+  topStripBack.position.set(0, 0, -4.55);
+  const topStripLeft = new THREE.Mesh(new THREE.BoxGeometry(8.3, 0.22, 3.0), shellMatTop);
+  topStripLeft.position.set(-3.85, 0, -1.9);
+  const topStripRight = new THREE.Mesh(new THREE.BoxGeometry(3.1, 0.22, 3.0), shellMatTop);
+  topStripRight.position.set(6.45, 0, -1.9);
+  const topStripMid = new THREE.Mesh(new THREE.BoxGeometry(16.0, 0.22, 1.2), shellMatTop);
+  topStripMid.position.set(0, 0, 0.2);
+  const topStripFrontLeft = new THREE.Mesh(new THREE.BoxGeometry(6.5, 0.22, 4.9), shellMatTop);
+  topStripFrontLeft.position.set(-4.75, 0, 3.25);
+  const topStripFrontEdge = new THREE.Mesh(new THREE.BoxGeometry(9.5, 0.22, 1.2), shellMatTop);
+  topStripFrontEdge.position.set(3.25, 0, 5.1);
+
+  // Raised OLED bezel ring
+  const bezelFrame = new THREE.Mesh(
+    new THREE.BoxGeometry(4.45, 0.16, 2.7),
+    new THREE.MeshStandardMaterial({ color: 0x38bdf8, roughness: 0.4, transparent: true, opacity: 0.75 })
+  );
+  bezelFrame.position.set(2.5, 0.08, -1.85);
+  // Make bezel hollow-looking via dark glass window cover
+  const oledLens = new THREE.Mesh(
+    new THREE.PlaneGeometry(3.8, 2.1),
+    new THREE.MeshPhysicalMaterial({ color: 0xbae6fd, transparent: true, opacity: 0.14, roughness: 0.1 })
+  );
+  oledLens.rotation.x = -Math.PI / 2;
+  oledLens.position.set(2.5, 0.17, -1.85);
+
+  // Printed Faceplate Branding Plaque
+  const brandPlaque = new THREE.Mesh(
+    new THREE.PlaneGeometry(5.4, 1.5),
+    new THREE.MeshBasicMaterial({
+      map: makeLabelTexture("SWISS-ARMY GADGET PRO v1", "#0f172a", "#38bdf8", 512, 128, "bold 30px Inter, sans-serif"),
+      transparent: true,
+      opacity: 0.92
+    })
+  );
+  brandPlaque.rotation.x = -Math.PI / 2;
+  brandPlaque.position.set(-4.2, 0.13, 3.2);
+
+  [topStripBack, topStripLeft, topStripRight, topStripMid, topStripFrontLeft, topStripFrontEdge, bezelFrame].forEach((m) => {
+    m.userData = { componentKey: "enclosure" };
+    topShellGroup.add(m);
+    interactiveMeshes.push(m);
+  });
+  topShellGroup.add(oledLens, brandPlaque);
+  addCalloutSprite(topShellGroup, "Top Faceplate & OLED Bezel", new THREE.Vector3(-4.2, 1.0, -3.5), "#38bdf8");
+  gadgetRoot.add(topShellGroup);
+  registerExplode(topShellGroup, new THREE.Vector3(0, 4.4, 0), new THREE.Vector3(-0.08, 0, 0));
+
   // 1) Carrier Base PCB (Perfboard)
   const baseBoard = new THREE.Group();
   const baseMesh = new THREE.Mesh(
@@ -337,7 +471,6 @@
   baseMesh.receiveShadow = true;
   baseBoard.add(baseMesh);
 
-  // Brass standoffs
   const standoffGeo = new THREE.CylinderGeometry(0.22, 0.22, 0.7, 16);
   const goldMat = new THREE.MeshStandardMaterial({ color: 0xf59e0b, metalness: 0.85, roughness: 0.25 });
   [[-7.0, -4.7], [7.0, -4.7], [-7.0, 4.7], [7.0, 4.7]].forEach(([x, z]) => {
@@ -346,10 +479,11 @@
     s.castShadow = true;
     baseBoard.add(s);
   });
+  addCalloutSprite(baseBoard, "Carrier Perfboard + Standoffs", new THREE.Vector3(-5.2, -0.8, 4.8), "#22c55e");
   gadgetRoot.add(baseBoard);
-  registerExplode(baseBoard, new THREE.Vector3(0, -1.2, 0));
+  registerExplode(baseBoard, new THREE.Vector3(0, -1.6, 0));
 
-  // 2) ESP32 DevKit (Left-Center)
+  // 2) ESP32 DevKit
   const espGroup = new THREE.Group();
   espGroup.position.set(-3.3, 0.75, -0.2);
 
@@ -362,7 +496,6 @@
   espGroup.add(espPcb);
   interactiveMeshes.push(espPcb);
 
-  // RF Shield
   const shieldTex = makeLabelTexture("ESP-WROOM-32", "#cbd5e1", "#1e293b", 256, 128, "bold 24px monospace");
   const shieldMat = [
     new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.8, roughness: 0.3 }),
@@ -379,7 +512,6 @@
   espGroup.add(shield);
   interactiveMeshes.push(shield);
 
-  // Micro-USB Port + CP2102 + Power LED
   const usbPort = new THREE.Mesh(
     new THREE.BoxGeometry(0.95, 0.32, 0.7),
     new THREE.MeshStandardMaterial({ color: 0xcbd5e1, metalness: 0.85, roughness: 0.2 })
@@ -394,7 +526,6 @@
   pwrLed.position.set(-0.7, 0.15, 2.3);
   espGroup.add(pwrLed);
 
-  // ESP32 Pin Headers (15 pins per side)
   const pinGeo = new THREE.BoxGeometry(0.08, 0.65, 0.08);
   const blackPlastic = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.8 });
   for (let side of [-1, 1]) {
@@ -407,10 +538,11 @@
       espGroup.add(p);
     }
   }
+  addCalloutSprite(espGroup, "ESP32 DevKit MCU", new THREE.Vector3(0, 1.15, 0), "#38bdf8");
   gadgetRoot.add(espGroup);
-  registerExplode(espGroup, new THREE.Vector3(-1.4, 1.8, -0.6));
+  registerExplode(espGroup, new THREE.Vector3(-2.4, 1.6, -0.8));
 
-  // 3) SSD1306 128x64 OLED Module (Top-Center/Right)
+  // 3) SSD1306 128x64 OLED Module
   const oledGroup = new THREE.Group();
   oledGroup.position.set(2.5, 1.05, -2.1);
 
@@ -446,7 +578,6 @@
   oledGroup.add(oledScreen);
   interactiveMeshes.push(oledScreen);
 
-  // 4-pin OLED Header
   const oledHdrTex = makeLabelTexture("GND VCC SCL SDA", "#1d4ed8", "#e2e8f0", 256, 48, "bold 20px monospace");
   const oledHdrLabel = new THREE.Mesh(
     new THREE.PlaneGeometry(2.0, 0.35),
@@ -460,10 +591,11 @@
     p.position.set(-0.6 + i * 0.4, -0.25, -1.6);
     oledGroup.add(p);
   }
+  addCalloutSprite(oledGroup, "SSD1306 OLED (0x3C)", new THREE.Vector3(0, 1.1, 0), "#60a5fa");
   gadgetRoot.add(oledGroup);
-  registerExplode(oledGroup, new THREE.Vector3(0.8, 2.8, -1.2));
+  registerExplode(oledGroup, new THREE.Vector3(0.4, 2.5, -1.9));
 
-  // 4) ADXL345 Accelerometer Module (Top-Right)
+  // 4) ADXL345 Accelerometer Module
   const adxlGroup = new THREE.Group();
   adxlGroup.position.set(5.9, 0.8, -2.3);
 
@@ -498,12 +630,13 @@
     p.position.set(-0.75 + i * 0.3, -0.25, -1.1);
     adxlGroup.add(p);
   }
+  addCalloutSprite(adxlGroup, "ADXL345 Accel (0x53)", new THREE.Vector3(0, 1.05, 0), "#34d399");
   gadgetRoot.add(adxlGroup);
-  registerExplode(adxlGroup, new THREE.Vector3(2.4, 2.1, -1.2));
+  registerExplode(adxlGroup, new THREE.Vector3(3.1, 2.0, -1.8));
 
-  // 5) 5 Tactile Pushbuttons (Bottom-Center, D-pad + Select)
+  // 5) 5 Tactile Pushbuttons (D-Pad + Select)
   const buttonsGroup = new THREE.Group();
-  buttonsGroup.position.set(1.2, 0.4, 2.3);
+  buttonsGroup.position.set(1.2, 0.52, 2.3);
 
   const btnPositions = [
     [0, -1.15],   // UP (0)
@@ -528,15 +661,15 @@
 
     const isSelect = i === 4;
     const cap = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.24, 0.24, 0.28, 18),
+      new THREE.CylinderGeometry(0.26, 0.26, 0.65, 18),
       new THREE.MeshStandardMaterial({
         color: isSelect ? 0x38bdf8 : 0xe2e8f0,
         roughness: 0.35
       })
     );
-    cap.position.y = 0.24;
+    cap.position.y = 0.45;
     cap.castShadow = true;
-    cap.userData = { componentKey: "buttons", btnIndex: i, baseY: 0.24, pressAnim: 0 };
+    cap.userData = { componentKey: "buttons", btnIndex: i, baseY: 0.45, pressAnim: 0 };
     swGroup.add(cap);
     interactiveMeshes.push(cap);
     buttonCaps[i] = cap;
@@ -554,12 +687,13 @@
 
     buttonsGroup.add(swGroup);
   });
+  addCalloutSprite(buttonsGroup, "5× Tactile D-Pad", new THREE.Vector3(0, 1.35, 0), "#38bdf8");
   gadgetRoot.add(buttonsGroup);
-  registerExplode(buttonsGroup, new THREE.Vector3(0, 1.4, 1.5));
+  registerExplode(buttonsGroup, new THREE.Vector3(-0.3, 1.8, 2.2));
 
-  // 6) 8-Channel Red DIP Switch Module (Bottom-Right)
+  // 6) 8-Channel Red DIP Switch Module
   const dipGroup = new THREE.Group();
-  dipGroup.position.set(5.1, 0.45, 2.3);
+  dipGroup.position.set(5.1, 0.55, 2.3);
 
   const dipHousing = new THREE.Mesh(
     new THREE.BoxGeometry(3.4, 0.48, 1.5),
@@ -593,15 +727,16 @@
       new THREE.BoxGeometry(0.18, 0.22, 0.26),
       new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.3 })
     );
-    slider.position.set(x, 0.3, 0.24); // OFF = +0.24, ON = -0.05
+    slider.position.set(x, 0.3, 0.24);
     slider.castShadow = true;
     slider.userData = { componentKey: "dip", dipIndex: i };
     dipGroup.add(slider);
     interactiveMeshes.push(slider);
     dipActuators.push(slider);
   }
+  addCalloutSprite(dipGroup, "8-Ch DIP Bank", new THREE.Vector3(0, 1.15, 0), "#f97316");
   gadgetRoot.add(dipGroup);
-  registerExplode(dipGroup, new THREE.Vector3(2.0, 1.5, 1.5));
+  registerExplode(dipGroup, new THREE.Vector3(2.8, 1.9, 2.2));
 
   function updateDipVisual(idx) {
     const act = dipActuators[idx];
@@ -627,16 +762,14 @@
     mesh.castShadow = true;
     gadgetRoot.add(mesh);
     wireGroups[netName].push(mesh);
-    registerExplode(mesh, new THREE.Vector3(0, 0.55, 0));
+    registerExplode(mesh, new THREE.Vector3(0, 0.45, 0));
   }
 
-  // I2C SDA (GPIO21) & SCL (GPIO22) -> OLED & ADXL345
   addWire("i2c", wireMaterials.sda, [[-1.9, 0.35, -1.2], [-0.4, 0.25, -3.5], [2.7, 0.3, -3.7]]);
   addWire("i2c", wireMaterials.sda, [[2.7, 0.3, -3.7], [4.2, 0.28, -3.9], [5.5, 0.35, -3.4]]);
   addWire("i2c", wireMaterials.scl, [[-1.9, 0.35, -0.85], [-0.2, 0.22, -3.3], [2.3, 0.3, -3.7]]);
   addWire("i2c", wireMaterials.scl, [[2.3, 0.3, -3.7], [4.1, 0.25, -3.7], [5.8, 0.35, -3.4]]);
 
-  // Power 3.3V & GND
   addWire("power", wireMaterials.powerRed, [[-4.7, 0.35, -2.4], [-4.8, 0.2, -4.3], [2.0, 0.2, -4.3], [2.0, 0.4, -3.7]]);
   addWire("power", wireMaterials.powerRed, [[2.0, 0.2, -4.3], [5.2, 0.2, -4.3], [5.2, 0.4, -3.4]]);
   addWire("power", wireMaterials.powerGnd, [[-4.7, 0.35, -2.05], [-5.2, 0.16, -4.55], [1.6, 0.16, -4.55], [1.6, 0.4, -3.7]]);
@@ -644,7 +777,6 @@
   addWire("power", wireMaterials.powerGnd, [[-4.7, 0.35, -2.05], [-5.4, 0.16, 4.1], [1.2, 0.16, 4.1], [1.2, 0.35, 3.45]]);
   addWire("power", wireMaterials.powerGnd, [[1.2, 0.16, 4.1], [5.1, 0.16, 4.1], [5.1, 0.35, 3.0]]);
 
-  // 5 Button wires -> ESP32 left/right headers
   btnPositions.forEach(([bx, bz], i) => {
     const startZ = -0.3 + i * 0.45;
     addWire("buttons", wireMaterials.btn, [
@@ -654,7 +786,6 @@
     ]);
   });
 
-  // 8 DIP wires -> ESP32 right header
   for (let i = 0; i < 8; i++) {
     const startZ = -0.2 + i * 0.35;
     const dipX = 5.1 - 1.33 + i * 0.38;
@@ -664,6 +795,84 @@
       [dipX, 0.22, 1.65]
     ]);
   }
+
+  // ---------- Shell Visibility Control ----------
+  function setShellMode(mode) {
+    sim.shellMode = mode;
+    document.querySelectorAll("[data-shell]").forEach((b) => {
+      b.classList.toggle("active", b.dataset.shell === mode);
+    });
+    const visible = mode !== "hidden";
+    bottomShellGroup.visible = visible;
+    topShellGroup.visible = visible;
+    shellMaterials.forEach(({ mat, solidOpacity, xrayOpacity }) => {
+      const op = mode === "solid" ? solidOpacity : xrayOpacity;
+      mat.opacity = op;
+      mat.transparent = op < 0.99;
+      mat.needsUpdate = true;
+    });
+  }
+
+  document.querySelectorAll("[data-shell]").forEach((btn) => {
+    btn.addEventListener("click", () => setShellMode(btn.dataset.shell));
+  });
+
+  // ---------- Blast View Animation Controls ----------
+  const explodeSlider = document.getElementById("slider-explode");
+  const explodeVal = document.getElementById("val-explode");
+
+  function easeInOutCubic(t) {
+    return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+  }
+
+  function applyExplodeFactor(rawFactor) {
+    const eased = easeInOutCubic(Math.max(0, Math.min(1, rawFactor)));
+    explodeTargets.forEach(({ obj, base, offset, baseRot, rotOffset }) => {
+      obj.position.copy(base).addScaledVector(offset, eased);
+      if (rotOffset) {
+        obj.rotation.set(
+          baseRot.x + rotOffset.x * eased,
+          baseRot.y + rotOffset.y * eased,
+          baseRot.z + rotOffset.z * eased
+        );
+      }
+    });
+    const labelOpacity = Math.max(0, Math.min(1, (eased - 0.15) / 0.35));
+    blastLabels.forEach((sp) => {
+      sp.material.opacity = labelOpacity;
+      sp.visible = labelOpacity > 0.02;
+    });
+    const pct = Math.round(rawFactor * 100);
+    explodeSlider.value = String(pct);
+    explodeVal.textContent = `${pct}%`;
+  }
+
+  function triggerBlast(target) {
+    sim.autoLoopBlast = false;
+    document.getElementById("btn-hud-loop").textContent = "🔁 Auto-Loop: OFF";
+    sim.explodeTarget = target;
+  }
+
+  document.getElementById("btn-hud-blast").addEventListener("click", () => {
+    triggerBlast(sim.explodeTarget > 0.5 ? 0 : 1);
+  });
+
+  document.getElementById("btn-blast-toggle").addEventListener("click", () => triggerBlast(1));
+  document.getElementById("btn-blast-collapse").addEventListener("click", () => triggerBlast(0));
+
+  document.getElementById("btn-hud-loop").addEventListener("click", (e) => {
+    sim.autoLoopBlast = !sim.autoLoopBlast;
+    e.target.textContent = `🔁 Auto-Loop: ${sim.autoLoopBlast ? "ON" : "OFF"}`;
+  });
+
+  explodeSlider.addEventListener("input", (e) => {
+    sim.autoLoopBlast = false;
+    document.getElementById("btn-hud-loop").textContent = "🔁 Auto-Loop: OFF";
+    const val = Number(e.target.value) / 100;
+    sim.explodeCurrent = val;
+    sim.explodeTarget = val;
+    applyExplodeFactor(val);
+  });
 
   // ---------- Wire Highlighting ----------
   function setWireHighlight(net) {
@@ -686,7 +895,7 @@
     });
   });
 
-  // ---------- 3D Raycasting (Click vs Drag) ----------
+  // ---------- 3D Raycasting ----------
   const raycaster = new THREE.Raycaster();
   const pointer = new THREE.Vector2();
   let downPos = { x: 0, y: 0 };
@@ -697,7 +906,7 @@
 
   canvas.addEventListener("pointerup", (e) => {
     const dist = Math.hypot(e.clientX - downPos.x, e.clientY - downPos.y);
-    if (dist > 6) return; // Orbit drag, not click
+    if (dist > 6) return;
 
     const rect = canvas.getBoundingClientRect();
     pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
@@ -724,12 +933,12 @@
     `;
   }
 
-  // ---------- Camera Presets & Sliders ----------
+  // ---------- Camera Presets & Sensor Sliders ----------
   const CAM_PRESETS = {
-    iso: { pos: [14, 13, 16], target: [0, 1.0, 0] },
-    top: { pos: [0, 21, 0.01], target: [0, 0.8, 0] },
-    front: { pos: [0, 5.5, 19], target: [0, 1.0, 0] },
-    side: { pos: [20, 6.5, 0], target: [0, 1.0, 0] }
+    iso: { pos: [15, 14, 17], target: [0, 1.4, 0] },
+    top: { pos: [0, 23, 0.01], target: [0, 1.0, 0] },
+    front: { pos: [0, 6.0, 21], target: [0, 1.4, 0] },
+    side: { pos: [22, 7.0, 0], target: [0, 1.4, 0] }
   };
 
   document.querySelectorAll("[data-cam]").forEach((btn) => {
@@ -739,14 +948,6 @@
       camera.position.set(...p.pos);
       controls.target.set(...p.target);
       controls.update();
-    });
-  });
-
-  document.getElementById("slider-explode").addEventListener("input", (e) => {
-    const factor = Number(e.target.value) / 100;
-    document.getElementById("val-explode").textContent = `${e.target.value}%`;
-    explodeTargets.forEach(({ obj, base, offset }) => {
-      obj.position.copy(base).addScaledVector(offset, factor);
     });
   });
 
@@ -797,14 +998,34 @@
   resizeRenderer();
 
   let lastOledRender = 0;
+  let lastFrame = performance.now();
+
   function animate(now) {
     requestAnimationFrame(animate);
+    const dt = Math.min(0.05, (now - lastFrame) / 1000);
+    lastFrame = now;
+
+    // Blast View Animation
+    if (sim.autoLoopBlast) {
+      const wave = 0.5 - 0.5 * Math.cos(now * 0.0012);
+      sim.explodeCurrent = wave;
+      sim.explodeTarget = wave;
+      applyExplodeFactor(wave);
+    } else if (Math.abs(sim.explodeTarget - sim.explodeCurrent) > 0.002) {
+      const step = dt * 1.45;
+      if (sim.explodeTarget > sim.explodeCurrent) {
+        sim.explodeCurrent = Math.min(sim.explodeTarget, sim.explodeCurrent + step);
+      } else {
+        sim.explodeCurrent = Math.max(sim.explodeTarget, sim.explodeCurrent - step);
+      }
+      applyExplodeFactor(sim.explodeCurrent);
+    }
 
     // Button spring return
     buttonCaps.forEach((cap) => {
       if (cap && cap.userData.pressAnim > 0) {
         cap.userData.pressAnim = Math.max(0, cap.userData.pressAnim - 0.12);
-        cap.position.y = cap.userData.baseY - cap.userData.pressAnim * 0.12;
+        cap.position.y = cap.userData.baseY - cap.userData.pressAnim * 0.14;
       }
     });
 
@@ -820,7 +1041,7 @@
 
     gadgetRoot.rotation.x = THREE.MathUtils.degToRad(sim.pitch) + shakeX * 0.2;
     gadgetRoot.rotation.z = THREE.MathUtils.degToRad(-sim.roll);
-    gadgetRoot.position.y = 0.9 + shakeY;
+    gadgetRoot.position.y = 1.1 + shakeY;
 
     if (now - lastOledRender >= 120) {
       lastOledRender = now;
@@ -832,15 +1053,35 @@
   }
   requestAnimationFrame(animate);
 
-  // ---------- Tabs Switching ----------
+  // ---------- Tabs Switching & Intro CTAs ----------
+  function switchTab(tabId) {
+    document.querySelectorAll(".tab-btn").forEach((b) => b.classList.remove("active"));
+    document.querySelectorAll(".tab-pane").forEach((p) => p.classList.remove("active"));
+    const targetBtn = document.querySelector(`.tab-btn[data-tab="${tabId}"]`);
+    if (targetBtn) targetBtn.classList.add("active");
+    document.getElementById(tabId).classList.add("active");
+    if (tabId === "tab-3d") resizeRenderer();
+  }
+
   document.querySelectorAll(".tab-btn").forEach((btn) => {
-    btn.addEventListener("click", () => {
-      document.querySelectorAll(".tab-btn").forEach((b) => b.classList.remove("active"));
-      document.querySelectorAll(".tab-pane").forEach((p) => p.classList.remove("active"));
-      btn.classList.add("active");
-      document.getElementById(btn.dataset.tab).classList.add("active");
-      if (btn.dataset.tab === "tab-3d") resizeRenderer();
-    });
+    btn.addEventListener("click", () => switchTab(btn.dataset.tab));
+  });
+
+  document.getElementById("btn-launch-blast").addEventListener("click", () => {
+    switchTab("tab-3d");
+    setShellMode("xray");
+    sim.explodeCurrent = 0;
+    triggerBlast(1);
+  });
+
+  document.getElementById("btn-open-solid-3d").addEventListener("click", () => {
+    switchTab("tab-3d");
+    setShellMode("solid");
+    triggerBlast(0);
+  });
+
+  document.getElementById("btn-open-circuit").addEventListener("click", () => {
+    switchTab("tab-circuit");
   });
 
   // ---------- Interactive Circuit Diagram Tab ----------
@@ -878,7 +1119,6 @@
     <text x="36" y="40" fill="#f8fafc" font-size="20" font-weight="700">Interactive Circuit Schematic — Click any module to inspect</text>
     <text x="36" y="62" fill="#94a3b8" font-size="13">I²C Bus @ 100 kHz (GPIO21 SDA / GPIO22 SCL) | Active-LOW INPUT_PULLUP Controls</text>
 
-    <!-- Rails -->
     <path d="M440 155 H280 V115 H820" fill="none" stroke="#ef4444" stroke-width="2.5"/>
     <path d="M440 185 H260 V710 H1090" fill="none" stroke="#64748b" stroke-width="2.5"/>
     <path d="M700 175 H790 V140 H840" fill="none" stroke="#22c55e" stroke-width="2.5"/>
@@ -886,7 +1126,6 @@
     <path d="M700 205 H810 V165 H840" fill="none" stroke="#eab308" stroke-width="2.5"/>
     <path d="M810 205 V355 H840" fill="none" stroke="#eab308" stroke-width="2.5"/>
 
-    <!-- Button wires -->
     <g fill="none" stroke="#38bdf8" stroke-width="2">
       <path d="M440 260 H340 V290 H275"/>
       <path d="M440 295 H355 V326 H275"/>
@@ -896,7 +1135,6 @@
     </g>
     <path d="M160 480 V710" fill="none" stroke="#64748b" stroke-width="2.5"/>
 
-    <!-- DIP wires -->
     <g fill="none" stroke="#f97316" stroke-width="1.8">
       <path d="M700 285 H760 V540 H840"/>
       <path d="M700 320 H752 V560 H840"/>
@@ -909,7 +1147,6 @@
     </g>
     <path d="M1040 695 V710" fill="none" stroke="#64748b" stroke-width="2.5"/>
 
-    <!-- ESP32 -->
     <g class="interactive-node" data-cnode="esp32" transform="translate(440, 120)">
       <rect width="260" height="535" rx="12" fill="#1e293b" stroke="#38bdf8" stroke-width="2.5"/>
       <rect x="45" y="20" width="170" height="62" rx="6" fill="#334155" stroke="#94a3b8"/>
@@ -938,7 +1175,6 @@
       </g>
     </g>
 
-    <!-- OLED -->
     <g class="interactive-node" data-cnode="oled" transform="translate(840, 95)">
       <rect width="265" height="160" rx="10" fill="#0c192c" stroke="#60a5fa" stroke-width="2"/>
       <text x="132" y="24" text-anchor="middle" fill="#93c5fd" font-size="14" font-weight="700">SSD1306 OLED (0x3C)</text>
@@ -951,7 +1187,6 @@
       </g>
     </g>
 
-    <!-- ADXL345 -->
     <g class="interactive-node" data-cnode="adxl" transform="translate(840, 285)">
       <rect width="265" height="170" rx="10" fill="#0f2942" stroke="#34d399" stroke-width="2"/>
       <text x="132" y="24" text-anchor="middle" fill="#6ee7b7" font-size="14" font-weight="700">ADXL345 (0x53)</text>
@@ -965,7 +1200,6 @@
       </g>
     </g>
 
-    <!-- 5 Buttons -->
     <g class="interactive-node" data-cnode="buttons" transform="translate(45, 220)">
       <rect width="230" height="260" rx="10" fill="#1e293b" stroke="#38bdf8" stroke-width="2"/>
       <text x="115" y="26" text-anchor="middle" fill="#7dd3fc" font-size="14" font-weight="700">5× Pushbuttons</text>
@@ -979,7 +1213,6 @@
       </g>
     </g>
 
-    <!-- DIP Switch -->
     <g class="interactive-node" data-cnode="dip" transform="translate(840, 480)">
       <rect width="265" height="215" rx="10" fill="#3b0d14" stroke="#fb923c" stroke-width="2"/>
       <text x="132" y="24" text-anchor="middle" fill="#fdba74" font-size="14" font-weight="700">8-Ch DIP Switch</text>
@@ -1094,7 +1327,6 @@
     </g>
     <line x1="560" y1="494" x2="560" y2="534" stroke="#94a3b8" stroke-width="2" marker-end="url(#f-arr)"/>
 
-    <!-- 5 Mode nodes -->
     <g transform="translate(80, 538)">
       <g id="flow-mode-0" class="interactive-node" data-fnode="flow-mode-0" transform="translate(0,0)">
         <rect width="165" height="105" rx="8" fill="#1e293b" stroke="#38bdf8" stroke-width="2"/>
@@ -1167,6 +1399,8 @@
   }
 
   // Initial sync
+  setShellMode("xray");
+  applyExplodeFactor(0);
   syncUiControls();
   renderOledScreen();
 })();

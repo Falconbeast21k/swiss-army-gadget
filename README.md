@@ -1,8 +1,35 @@
 # Swiss-Army Gadget (PRO) — v1
 
-An **ESP32-based multi-tool handheld gadget** combining an **ADXL345 3-axis accelerometer**, an **SSD1306 128×64 I²C OLED display**, **5 tactile navigation pushbuttons**, an **8-channel DIP switch bank**, and **NVS persistent storage** (`Preferences`).
+> **Live 3D Hardware Model, Blast-View Animation, Circuit & Flowchart Viewer:** [https://falconbeast21k.github.io/swiss-army-gadget/viewer/](https://falconbeast21k.github.io/swiss-army-gadget/viewer/) *(also included in [`viewer/index.html`](viewer/index.html))*
 
-> **Live 3D Hardware Simulator, Circuit & Flowchart Viewer:** [https://falconbeast21k.github.io/swiss-army-gadget/viewer/](https://falconbeast21k.github.io/swiss-army-gadget/viewer/) *(also included locally in [`viewer/index.html`](viewer/index.html))*
+---
+
+## Introduction
+
+**Swiss-Army Gadget (PRO) — v1** is a compact, pocket-sized **ESP32 multi-tool handheld device** designed to pack everyday maker, productivity, and motion-sensing utilities into a single open-hardware build.
+
+Instead of carrying separate single-purpose tools—or relying on a smartphone for quick bench checks—the gadget pairs an **ESP32 microcontroller** with an **ADXL345 3-axis accelerometer**, a crisp **128×64 monochrome SSD1306 OLED screen**, a **5-button D-pad navigation cluster**, and an **8-channel hardware DIP switch bank**. Everything runs in a single non-blocking firmware loop (`120 ms` UI/sensor tick, `40 ms` button debounce) with persistent **NVS flash storage** (`Preferences`) so step progress survives power cycles.
+
+---
+
+## Real-World Use Cases
+
+| Use Case | Primary Mode(s) | How It Helps |
+| :--- | :--- | :--- |
+| **1. Portable Spirit Level & Alignment Tool** | `MODE_TILT` (`TILT / LEVEL`) | Place the flat enclosure on a 3D-printer bed, CNC gantry, camera rig, or shelf to read real-time pitch/roll degrees and level with the live bubble reticle. |
+| **2. Daily Pedometer & Motion Counter** | `MODE_STEPS` (`STEPS`) | Tracks walking cadence using RMS acceleration magnitude (`±16g` range, `1.8 m/s²` delta threshold) and auto-saves step totals to flash memory (`Preferences`). |
+| **3. Deep-Work Desk Focus Timer** | `MODE_POMODORO` (`POMODORO`) | Distraction-free 25-minute countdown clock for coding, soldering, or study sessions—toggled with one click on `SELECT`. |
+| **4. Hardware Profile & Feature Toggling** | `MODE_SETTINGS` (`SETTINGS (DIP)`) | Physical 8-bit configuration bank (`0x00`–`0xFF`) for toggling firmware flags, sensitivity profiles, or lab bench test modes without reflashing code. |
+| **5. Lab Bench Uptime & Session Clock** | `MODE_HOME` (`HOME - CLOCK`) | Displays `HH:MM:SS` runtime clock on boot to track test-bench run duration or power-on time. |
+
+---
+
+## How the Physical Hardware Looks
+
+The hardware stacks cleanly onto a compact handheld carrier PCB housed inside a two-part **3D protective enclosure** (`~160 × 114 mm` prototype footprint):
+- **Top Faceplate:** Windowed bezel framing the `0.96"` OLED screen, tactile D-pad (`UP`, `DOWN`, `LEFT`, `RIGHT`, center `SELECT`), and recessed access slot for the 8-channel red DIP switch bank.
+- **Internal Stack:** ESP32 DevKit (`ESP-WROOM-32`) mounted beside the I²C bus (`GPIO21`/`GPIO22`), feeding both the SSD1306 (`0x3C`) and ADXL345 (`0x53`, strapped `CS → 3.3V`, `SDO → GND`).
+- **Interactive 3D Blast View:** Open the **[Live 3D Viewer](https://falconbeast21k.github.io/swiss-army-gadget/viewer/)** and press **Play Blast View** to watch the enclosure, OLED, ADXL345, buttons, DIP bank, ESP32, and color-coded wiring harness explode apart with interactive controls.
 
 ---
 
